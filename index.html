@@ -3,11 +3,18 @@
 <head>
 <meta charset="utf-8">
 <!--
-  역삼동 점검 — 폰용 바깥 페이지 (2026-11-24)
+  역삼동 점검 — 폰용 바깥 페이지 v2 (2026-12-06)
   - 웹앱(/exec)을 이 페이지 안의 틀(iframe)에 띄움 → 맨 위 "Google Apps Script 사용자가 만들었습니다" 회색 띠가 안 보임
-  - 주소 쓰는 법: https://(이 페이지 주소)/?k=본인키   ← 지금 /exec?k= 뒤에 붙이던 키를 그대로
+  - 주소 쓰는 법: https://(이 페이지 주소)/?k=본인키   ← /exec?k= 뒤에 붙이던 키를 그대로 (홈 화면 아이콘 주소도 그대로)
   - 키는 이 파일에 적지 않음 (사람마다 자기 링크의 키로 구분하는 건 웹앱과 똑같음)
-  - 웹앱 Code.gs v5.1 (틀 안에 넣는 것 허용) 을 새 버전으로 배포한 뒤에 동작함
+
+  [v2 변경사항] — 아이폰(홈 화면 아이콘·사파리)
+    1) 하얀 화면: 아이폰 홈 화면 앱은 처음 뜰 때 화면 높이를 잘못 잡는 일이 있어서 (뒤로 쓸어 넘기면 다시 잡힘)
+       틀 크기를 px 로 직접 맞추고, 틀이 다 뜬 뒤·화면이 그려진 뒤·크기가 바뀔 때마다 다시 맞춤 (100dvh 안 씀)
+    2) 불러오는 동안 '불러오는 중' 안내 → 10초가 지나도 화면이 안 뜨면 [다시 불러오기] 버튼 (뒤로가기 없이)
+    3) 보관함: 사파리는 틀 안 화면의 저장 공간을 닫을 때마다 지워서 매번 처음부터 기다림
+       → 웹앱 화면(Index.html v6.4~)이 지난번 목록·설정을 이 페이지 저장 공간에도 맡겨 두고, 열 때 받아 감
+       ('ysd' 로 시작하는 이름만 · 구글 웹앱 화면(…-script.googleusercontent.com)하고만 주고받음 · 키는 안 받음)
 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,26 +22,130 @@
 <meta name="apple-mobile-web-app-title" content="역삼동 점검">
 <meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex">
+<link rel="preconnect" href="https://script.google.com">
 <title>역삼동 점검</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #ffffff; }
-  #app { position: fixed; top: 0; left: 0; width: 100%; height: 100%; height: 100dvh; border: 0; display: block; }
+  html, body { margin: 0; height: 100%; background: #ffffff; overflow: hidden; }
+  #app { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; display: block; background: #f3f4f6; }
+  #wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+          background: #f3f4f6; color: #374151; font: 16px/1.5 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; z-index: 2; }
+  #wait[hidden] { display: none; }
+  #wait .t { font-weight: 700; }
+  #wait .spin { width: 28px; height: 28px; border: 3px solid #d1d5db; border-top-color: #2563eb; border-radius: 50%; animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  #wait .s { font-size: 13px; color: #6b7280; text-align: center; padding: 0 24px; }
+  #retry { display: none; border: 1px solid #2563eb; background: #eff6ff; color: #2563eb; font: inherit; font-weight: 700; border-radius: 10px; padding: 10px 18px; }
   #msg { display: none; padding: 24px; font: 17px/1.6 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #111827; }
 </style>
 </head>
 <body>
-<iframe id="app" title="역삼동 점검" allow="clipboard-write"></iframe>
+<div id="wait"><div class="spin"></div><div class="t">역삼동 점검 불러오는 중…</div><div class="s" id="waitSub"></div><button id="retry" type="button">다시 불러오기</button></div>
 <div id="msg">주소 끝에 본인 키가 없어요.<br>받은 링크(…/?k=키)로 다시 열어주세요.</div>
 <script>
   // 웹앱 배포 주소 (스마트폰 편의성 웹앱 /exec). 배포를 "새 버전"으로 바꿔도 이 주소는 그대로
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
+  var APP_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;   // 웹앱 화면이 실제로 도는 곳 (구글)
+  var STORE = 'w1_';                                                           // 이 페이지 저장 공간에서 쓰는 이름 앞머리
+  var RETRY_MS = 10000;                                                        // 이만큼 지나도 화면이 안 뜨면 [다시 불러오기]
+
   var key = '';
   try { key = new URLSearchParams(location.search).get('k') || ''; } catch (e) {}
   if (!key && location.hash.length > 1) key = decodeURIComponent(location.hash.slice(1).replace(/^k=/, ''));
+
+  var wait = document.getElementById('wait');
+  var frame = null, started = false, t0 = Date.now();
+
+  // ---------- 1) 틀 크기를 화면에 맞추기 (px 로 직접) ----------
+  //   아이폰 홈 화면 앱에서 처음 뜰 때 높이를 잘못 잡아 하얗게 보이는 일 → 여러 번 다시 맞추고, 한 번 살짝 흔들어 다시 그리게 함
+  function fit(nudge) {
+    if (!frame) return;
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    if (!w || !h) return;
+    if (nudge) {
+      frame.style.height = (h - 1) + 'px';
+      void frame.offsetHeight;   // 한 번 그리게 함
+    }
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+  }
+  function fitSoon() {   // 지금·조금 뒤·더 뒤 (홈 화면 앱은 처음 몇백 ms 동안 크기가 바뀜)
+    fit(true);
+    requestAnimationFrame(function () { fit(false); });
+    [150, 500, 1200, 2500].forEach(function (ms) { setTimeout(function () { fit(ms === 500); }, ms); });
+  }
+  ['resize', 'orientationchange', 'pageshow'].forEach(function (t) { window.addEventListener(t, function () { fitSoon(); }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') fitSoon(); });
+
+  // ---------- 2) 불러오는 중 / 다시 불러오기 ----------
+  function shown() {   // 웹앱 화면이 떴음
+    if (started) return;
+    started = true;
+    wait.hidden = true;
+    fitSoon();
+  }
+  function reload() {
+    started = false;
+    t0 = Date.now();
+    wait.hidden = false;
+    document.getElementById('retry').style.display = 'none';
+    document.getElementById('waitSub').textContent = '';
+    try { frame.contentWindow.location.replace(frame.src); }   // 뒤로가기 기록을 안 남기고 다시 불러옴
+    catch (e) { location.reload(); }
+    fitSoon();
+    later();
+  }
+  function later() {
+    setTimeout(function () {
+      if (started || Date.now() - t0 < RETRY_MS - 50) return;
+      document.getElementById('waitSub').textContent = '오래 걸리고 있어요. 계속 하얗거나 멈춰 있으면 눌러 주세요.';
+      document.getElementById('retry').style.display = 'block';
+    }, RETRY_MS);
+  }
+  document.getElementById('retry').onclick = reload;
+
+  // ---------- 3) 보관함 (웹앱 화면이 맡기는 지난번 목록·설정) ----------
+  function storeAll() {
+    var out = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(STORE) === 0) out[k.slice(STORE.length)] = localStorage.getItem(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+  window.addEventListener('message', function (e) {
+    if (!APP_ORIGIN.test(e.origin)) return;
+    var m = e.data;
+    if (!m || m.ysd !== 'w1') return;
+    if (m.op === 'get') {
+      shown();   // 웹앱 화면이 시작됐다는 뜻
+      try { e.source.postMessage({ ysd: 'w1', op: 'all', data: storeAll() }, e.origin); } catch (err) {}
+    } else if (m.op === 'set' && typeof m.k === 'string' && /^ysd[\w\-]{0,80}$/.test(m.k)) {
+      try {
+        if (m.v === null) localStorage.removeItem(STORE + m.k);
+        else if (typeof m.v === 'string' && m.v.length <= 1500000) localStorage.setItem(STORE + m.k, m.v);
+      } catch (err) {}
+    }
+  });
+
+  // ---------- 시작 ----------
   if (key) {
-    document.getElementById('app').src = EXEC + '?k=' + encodeURIComponent(key);
+    frame = document.createElement('iframe');
+    frame.id = 'app';
+    frame.title = '역삼동 점검';
+    frame.setAttribute('allow', 'clipboard-write');
+    frame.src = EXEC + '?k=' + encodeURIComponent(key);   // 넣기 전에 주소를 정해 둠 (빈 틀 → 주소 바꾸기 없이 한 번에)
+    frame.addEventListener('load', function () {
+      fitSoon();
+      setTimeout(function () { if (!started) shown(); }, 4000);   // 예전 웹앱 화면(보관함 없음)이면 4초 뒤 안내를 걷음
+    });
+    document.body.insertBefore(frame, wait);
+    fitSoon();
+    later();
   } else {
-    document.getElementById('app').style.display = 'none';
+    wait.hidden = true;
     document.getElementById('msg').style.display = 'block';
   }
 </script>
