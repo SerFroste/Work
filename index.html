@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <!--
-  역삼동 점검 — 폰용 바깥 페이지 v2 (2026-12-06)
+  점검표 — 폰용 바깥 페이지 v2.1 (2026-12-08 · v2 2026-12-06)
+  [v2.1] 모든 조(팀원 시트)가 같은 웹앱이라 제목·불러오는 글에서 '역삼동'을 뺌 → '점검표'
   - 웹앱(/exec)을 이 페이지 안의 틀(iframe)에 띄움 → 맨 위 "Google Apps Script 사용자가 만들었습니다" 회색 띠가 안 보임
   - 주소 쓰는 법: https://(이 페이지 주소)/?k=본인키   ← /exec?k= 뒤에 붙이던 키를 그대로 (홈 화면 아이콘 주소도 그대로)
   - 키는 이 파일에 적지 않음 (사람마다 자기 링크의 키로 구분하는 건 웹앱과 똑같음)
@@ -19,11 +20,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="역삼동 점검">
+<meta name="apple-mobile-web-app-title" content="점검표">
 <meta name="theme-color" content="#ffffff">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://script.google.com">
-<title>역삼동 점검</title>
+<title>점검표</title>
 <style>
   html, body { margin: 0; height: 100%; background: #ffffff; overflow: hidden; }
   #app { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; display: block; background: #f3f4f6; }
@@ -39,7 +40,7 @@
 </style>
 </head>
 <body>
-<div id="wait"><div class="spin"></div><div class="t">역삼동 점검 불러오는 중…</div><div class="s" id="waitSub"></div><button id="retry" type="button">다시 불러오기</button></div>
+<div id="wait"><div class="spin"></div><div class="t">점검표 여는 중…</div><div class="s" id="waitSub"></div><button id="retry" type="button">다시 불러오기</button></div>
 <div id="msg">주소 끝에 본인 키가 없어요.<br>받은 링크(…/?k=키)로 다시 열어주세요.</div>
 <script>
   // 웹앱 배포 주소 (스마트폰 편의성 웹앱 /exec). 배포를 "새 버전"으로 바꿔도 이 주소는 그대로
@@ -134,7 +135,7 @@
   if (key) {
     frame = document.createElement('iframe');
     frame.id = 'app';
-    frame.title = '역삼동 점검';
+    frame.title = '점검표';
     frame.setAttribute('allow', 'clipboard-write');
     frame.src = EXEC + '?k=' + encodeURIComponent(key);   // 넣기 전에 주소를 정해 둠 (빈 틀 → 주소 바꾸기 없이 한 번에)
     frame.addEventListener('load', function () {
