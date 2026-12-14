@@ -831,7 +831,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -839,6 +839,12 @@
   if (!key && location.hash.length > 1) key = decodeURIComponent(location.hash.slice(1).replace(/^k=/, ''));
   function h(s) { var x = 5381; for (var i = 0; i < s.length; i++) x = ((x * 33) ^ s.charCodeAt(i)) >>> 0; return x.toString(36); }
   var BK = 'ysd_boot_' + h(key);
+  // 예전 바깥 페이지(틀 방식)가 이 주소 저장 공간에 'w1_ysd…' 로 맡겨 둔 글자 크기·보기 방식·지난번 목록 등을 한 번 옮겨 옴 (이미 있으면 그대로)
+  try {
+    var mv = [];
+    for (var i = 0; i < localStorage.length; i++) { var kk = localStorage.key(i); if (kk && kk.indexOf('w1_ysd') === 0) mv.push(kk); }
+    mv.forEach(function (kk) { var nk = kk.slice(3); if (localStorage.getItem(nk) === null) localStorage.setItem(nk, localStorage.getItem(kk)); });
+  } catch (e) {}
   // 서버 부르기: { fn, args } → data. 실패하면 Error(메시지)
   window.__api = function (fn, args) {
     return fetch(EXEC, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
@@ -851,8 +857,8 @@
     d.teams = JSON.stringify(b.teams || []); d.team = b.myTeam || ''; d.leader = b.leaderOf || '';
     var n = document.getElementById('userNm'); if (n) n.textContent = b.userName || '';
   }
-  function fail(msg) {
-    document.getElementById('list').innerHTML = '<div class="status">' + msg + '</div>';
+  function fail(msg) {   // 실패 안내 + [다시 불러오기] (예전 바깥 페이지의 다시 불러오기 버튼 대신)
+    document.getElementById('list').innerHTML = '<div class="status">' + msg + '<br><br><button type="button" class="icon-btn" onclick="location.reload()" style="padding:10px 18px">다시 불러오기</button></div>';
   }
   function go() {
     if (!key) { document.body.innerHTML = '<div style="padding:24px;font:17px/1.6 sans-serif">주소 끝에 본인 키가 없어요.<br>받은 링크(…/?k=키)로 다시 열어주세요.</div>'; return; }
