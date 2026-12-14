@@ -1084,7 +1084,7 @@ function __startApp() {
   // [서버 호출 도우미] google.script.run 을 쓰기 편하게 감싼 것
   // ============================================================
   function callServer(fnName, ...args) {   // [v7.8] 독립 페이지: google.script.run 대신 fetch (Code.gs doPost)
-    return window.__api(fnName, args);
+    return window.__api(fnName, [teamKey()].concat(args));   // 키 + 고른 팀을 맨 앞에 (예전 google.script.run 과 같게)
   }
 
 
