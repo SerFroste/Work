@@ -380,6 +380,9 @@
       margin-top: 4px; font-size: 0.8125rem; background: #fff7ed; color: #9a3412;
       border-radius: 8px; padding: 3px 8px;
     }
+    /* [v8.3] 검사 주기 한 줄 + 법 기준과 다를 때 ⚠ */
+    .cyc-line { margin-top: 3px; font-size: 0.75rem; color: var(--muted); }
+    .cyc-warn { margin-top: 2px; font-size: 0.75rem; color: #b45309; font-weight: 600; }
     .plan-badge { background: #dbeafe; color: #1d4ed8; font-weight: 700; padding: 0 6px; border-radius: 6px; }
     .plan-badge.today { background: #1d4ed8; color: #fff; }
     .plan-badge.past { background: #f3f4f6; color: var(--muted); }
@@ -831,7 +834,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.2] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.3] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -881,7 +884,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.2' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v8.3' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1195,6 +1198,18 @@ function __startApp() {
       if (sub) it.appendChild(el('span', 'ds', sub));
       box.appendChild(it);
     });
+    return box;
+  }
+  // [v8.3] 검사 주기 한 줄 (시트 검사예정일 v3.1 · Code.gs v8.0) — "주기 1년 · 설치 24.11.14 (2년) · 정밀 2039.11 예정" + ⚠ 법 기준과 다를 때
+  //   여러 대면 같은 값끼리 묶어 한 번만 (다르면 첫 값 + '호기마다 다름')
+  function cycleBox(units) {
+    const us = (units || []).filter(u => u && (u.cycle || u.precise));
+    if (!us.length) return null;
+    const txt = u => '주기 ' + (u.cycle || '-') + (u.precise ? ' · 정밀 ' + u.precise : '');
+    const kinds = us.map(txt).filter((x, i, a) => a.indexOf(x) === i);
+    const box = el('div', 'cyc-line', kinds[0] + (kinds.length > 1 ? ' (호기마다 다름)' : ''));
+    const warns = us.map(u => u.cycleWarn).filter((x, i, a) => x && a.indexOf(x) === i);
+    if (warns.length) box.appendChild(el('div', 'cyc-warn', '⚠ ' + warns[0] + (warns.length > 1 ? ' 외' : '')));
     return box;
   }
   function defHead(defect) {   // "26.10.30 조건부합격(공단): …" → "26.10.30 조건부합격(공단)"
@@ -2328,6 +2343,8 @@ function __startApp() {
     if (it.prep) line2.appendChild(el('span', 'prep-text', it.prep));
     if (it.plan) line2.appendChild(planBadge(it.plan));
     if (line2.childNodes.length) body.appendChild(line2);
+    const cyc = cycleBox([it]);   // [v8.3] 검사 주기
+    if (cyc) body.appendChild(cyc);
 
     // [v6.5] 조치완료 / 되돌리기 (L열이 '▶조치필요…' 또는 '✓조치완료…' 이고 지적 검사일을 알 때 — Code.gs v6.5)
     const ap = it.prep || '';
@@ -3725,6 +3742,7 @@ function __startApp() {
     if (info.blds.length && fromMw && !info.blds.some(x => calSameName(x, c.name))) {
       body.appendChild(el('div', 'cal-note', '전산 건물명: ' + info.blds.join(', ')));
     }
+    const cyc = cycleBox(c.units); if (cyc) body.appendChild(cyc);   // [v8.3] 검사 주기
     calDefSection(card, body, 'c:' + c.key, c.units, c.group);   // [v6.4] 부적합 내역 (누르면 펼침)
     row.appendChild(body);
     card.appendChild(row);
@@ -3817,6 +3835,7 @@ function __startApp() {
       else meta.appendChild(el('span', '', '전산 검사일정에 없음'));   // [v6.3]
       body.appendChild(meta);
       if (g.group && g.units.length <= 3) body.appendChild(el('div', 'cal-units', '호기: ' + g.units.map(u => u.name || u.id).join(', ')));
+      const cyc = cycleBox(g.units); if (cyc) body.appendChild(cyc);   // [v8.3] 검사 주기
       calDefSection(card, body, 'n:' + g.parentRow, g.units, g.group);   // [v6.4]
       row.appendChild(body);
       card.appendChild(row);
