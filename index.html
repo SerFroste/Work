@@ -15,6 +15,7 @@
   ============================================================
    파일명: Index.html  (Apps Script 편집기에서 "+ → HTML" 로 만들고 이름을 Index 로)
    기능:   폰에 보이는 화면. 시트 데이터는 Code.gs 의 getSheetData / updateRow 로 주고받음
+   [v8.8 2026-12-16] 비고 칩 추가: 비통·비통 불량(빨강) · 경비(초록) · 신규/신규인수(파랑) · 배터리(주황) — 문장 속에 있어도 칩을 붙이고 글은 그대로 둠 (덩어리 전체이거나 날짜·숫자 옆이면 글에서 뗌)
    [v8.7 2026-12-16] '해지' 도 빨간 칩 (현장명 끝·비고에서 따로 떨어진 '해지')
    [v8.6 2026-12-16] 비고(H열)에 있는 같은 표시도 칩으로 (splitNoteTags) — 영문 표시(MR·FM·HRTS·miri)는 어디 있든, 한글 표시(미리·분기·격월·문자·통화 등)는 쉼표·줄바꿈·괄호로 따로 떨어져 있을 때만 ('관리인 통화 후 출입' 같은 문장은 그대로). 시트 비고·검색·수정 창은 안 바뀜
    [v8.5 2026-12-16] 현장명 끝 표시(MR·HRTS·FM·미리·분기·격월·3개월·문자·통화·☎·일지·공문 등)를 이름에서 떼어 색 칩으로 (nameNode / NAME_TAGS) — 시트 이름은 안 바뀜, 검색도 그대로
@@ -382,6 +383,8 @@
     .nt-call { background: #dcfce7; color: #166534; }
     .nt-miri { background: #fef3c7; color: #92400e; }
     .nt-warn { background: #fee2e2; color: #b91c1c; }
+    .nt-new { background: #dbeafe; color: #1d4ed8; }    /* [v8.8] 신규 */
+    .nt-part { background: #ffedd5; color: #c2410c; }   /* [v8.8] 배터리 */
     .note .nm-tags { margin: 0 6px 0 0; vertical-align: 0; }   /* [v8.6] 비고 칩은 맨 앞 */
     .note.tags-only { background: none; padding-left: 0; padding-right: 0; }
     .b-pass { background: #f0fdf4; color: #15803d; }
@@ -850,7 +853,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.7] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.8] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -900,7 +903,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.7' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v8.8' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1260,7 +1263,12 @@ function __startApp() {
     [/^일지$/, () => '일지', 'nt-call'],
     [/^공문$/, () => '공문', 'nt-call'],
     [/^관리자\s*[xX×]$/, () => '관리자 없음', 'nt-warn'],
-    [/^해지$/, () => '해지', 'nt-warn']   // [v8.7] 계약 해지 현장
+    [/^해지$/, () => '해지', 'nt-warn'],   // [v8.7] 계약 해지 현장
+    [/^비통\s*불량$/, () => '비통 불량', 'nt-warn'],   // [v8.8] 비상통화장치
+    [/^비통$/, () => '비통', 'nt-warn'],
+    [/^경비실?$/, () => '경비', 'nt-call'],
+    [/^신규(인수)?$/, () => '신규', 'nt-new'],
+    [/^(비상\s*)?배터리$/, () => '배터리', 'nt-part']
   ];
   function nameTagOf_(t) {
     t = String(t || '').trim();
@@ -1297,6 +1305,9 @@ function __startApp() {
   }
   // [v8.6] 비고 글에서 표시 떼기 — 영문 표시는 낱말로 있으면 어디서든, 한글 표시는 (괄호) 안이거나 쉼표·/·줄바꿈으로 떨어진 한 덩어리일 때만
   const NOTE_LATIN_TAG = /^(MRS?\d*|FM|HRTS|miri)$/i;
+  // [v8.8] 문장 속에 있어도 칩을 붙이는 낱말 (글은 그대로 둠) — 앞에 있는 것이 먼저
+  const NOTE_KEYWORDS = [[/비통\s*불량/, '비통 불량'], [/비통/, '비통'], [/경비/, '경비'], [/신규/, '신규'], [/배터리/, '배터리']];
+  const NOTE_KW_WORD = /^(비통|비통불량|경비실?|신규(인수)?|배터리)$/;
   function splitNoteTags(note) {
     const raw = String(note || '');
     const tags = [];
@@ -1309,15 +1320,22 @@ function __startApp() {
         add(ts); found = true; return ' ';
       });
       t = t.replace(/[^,/·]+/g, seg => {                              // 쉼표·/·· 로 나뉜 덩어리
-        const words = seg.trim().replace(/☎/g, ' ☎ ').split(/\s+/).filter(Boolean);
+        const whole = nameTagOf_(seg);                                 // [v8.8] '비상 배터리' · '비통 불량' 처럼 두 낱말 표시
+        if (whole) { add([whole]); found = true; return ' '; }
+        let words = seg.trim().replace(/☎/g, ' ☎ ').split(/\s+/).filter(Boolean);
         if (!words.length) return seg;
         const ts = words.map(nameTagOf_);
         if (ts.every(Boolean)) { add(ts); found = true; return ' '; }  // 덩어리 전체가 표시
+        // [v8.8] 맨 앞·맨 끝 낱말이 비통·신규인수 등이고 나머지가 날짜·숫자뿐이면 뗌 ('26-10-01 신규인수' → 26-10-01)
+        const rest = ws => !/[가-힣]/.test(ws.join(' '));
+        if (words.length > 1 && NOTE_KW_WORD.test(words[words.length - 1]) && rest(words.slice(0, -1))) { add([nameTagOf_(words.pop())]); found = true; }
+        else if (words.length > 1 && NOTE_KW_WORD.test(words[0]) && rest(words.slice(1))) { add([nameTagOf_(words.shift())]); found = true; }
+        const before = words.length;
         const keep = words.filter(w => {                               // 문장 속에서는 영문 표시만 뗌
           if (!NOTE_LATIN_TAG.test(w)) return true;
           add([nameTagOf_(w)]); found = true; return false;
         });
-        if (keep.length === words.length) return seg;
+        if (keep.length === before && words.length === seg.trim().replace(/☎/g, ' ☎ ').split(/\s+/).filter(Boolean).length) return seg;  // 뗀 것 없음
         return (/^\s/.test(seg) ? ' ' : '') + keep.join(' ') + (/\s$/.test(seg) ? ' ' : '');
       });
       if (!found) return { t: line, gone: false };
@@ -1326,6 +1344,12 @@ function __startApp() {
       return { t, gone: !t };
     });
     const text = lines.filter(l => !l.gone).map(l => l.t).join('\n').replace(/^\n+|\n+$/g, '');
+    // [v8.8] 남은 글 속 비통·경비·신규·배터리 → 칩만 붙임 (글은 그대로, '비통 불량' 이 있으면 '비통' 은 안 붙임)
+    NOTE_KEYWORDS.forEach(([re, label]) => {
+      if (!re.test(text) || tags.some(x => x.label === label)) return;
+      if (label === '비통' && tags.some(x => x.label === '비통 불량')) return;
+      add([nameTagOf_(label)]);
+    });
     return { text, tags };
   }
 
