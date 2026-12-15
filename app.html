@@ -15,6 +15,7 @@
   ============================================================
    파일명: Index.html  (Apps Script 편집기에서 "+ → HTML" 로 만들고 이름을 Index 로)
    기능:   폰에 보이는 화면. 시트 데이터는 Code.gs 의 getSheetData / updateRow 로 주고받음
+   [v8.4 2026-12-15] 웹앱에서 점검 체크하면 '방금' 대신 시트 C열 실제 시각(15일 10시) · [점검] 줄에 '✓ 시각' 표시 · 실패 안내는 글자로만
 
    [v2 변경사항] — 바뀐 곳마다 "[v2]" 주석을 달아둠
      1) 맨 위 새로고침 왼쪽에 글자 크기 버튼(작은 가 / 큰 가) 추가
@@ -252,6 +253,7 @@
     .unit .name { font-size: 1rem; }
     .meta { font-size: 0.875rem; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
     .meta a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.meta .chk-at { color: #15803d; font-weight: 600; }   /* [v8.4] 점검 체크 시각 */
     .note {
       margin-top: 6px; font-size: 0.875rem; background: #fffbeb; border-radius: 8px;
       padding: 6px 8px; white-space: pre-wrap; word-break: break-all;
@@ -834,7 +836,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.3] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.4] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -884,7 +886,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.3' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v8.4' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -894,7 +896,12 @@
     var n = document.getElementById('userNm'); if (n) n.textContent = b.userName || '';
   }
   function fail(msg) {   // 실패 안내 + [다시 불러오기] (예전 바깥 페이지의 다시 불러오기 버튼 대신)
-    document.getElementById('list').innerHTML = '<div class="status">' + msg + '<br><br><button type="button" class="icon-btn" onclick="location.reload()" style="padding:10px 18px">다시 불러오기</button></div>';
+    // [v8.4 보안] 안내 글은 글자로만 넣음 (예전엔 HTML 로 넣어서, 이유 글에 코드가 섞이면 실행될 수 있었음)
+    var box = document.createElement('div'); box.className = 'status';
+    var p = document.createElement('div'); p.textContent = String(msg || ''); box.appendChild(p);
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'icon-btn'; b.style.cssText = 'padding:10px 18px;margin-top:16px';
+    b.textContent = '다시 불러오기'; b.onclick = function () { location.reload(); }; box.appendChild(b);
+    var list = document.getElementById('list'); list.textContent = ''; list.appendChild(box);
   }
   function go() {
     if (!key) { document.body.innerHTML = '<div style="padding:24px;font:17px/1.6 sans-serif">주소 끝에 본인 키가 없어요.<br>받은 링크(…/?k=키)로 다시 열어주세요.</div>'; return; }
@@ -1332,6 +1339,7 @@ function __startApp() {
     body.appendChild(el('div', 'name', item.name || '(이름 없음)'));
 
     const meta = el('div', 'meta');
+    if (item.checked && item.checkedAt) meta.appendChild(el('span', 'chk-at', '✓ ' + item.checkedAt));   // [v8.4] 시트 C 점검날짜와 같은 시각
     if (item.qty) meta.appendChild(el('span', '', item.qty + '대'));
     if (item.model) meta.appendChild(el('span', '', item.model));
     if (item.id) {
@@ -1379,14 +1387,17 @@ function __startApp() {
       .then(res => {
         if (res.ok) {
           item.checked = newValue;
+          // [v8.4] 서버가 돌려준 시트 C열 실제 점검 시각('15일 10시')을 씀 — 예전엔 '방금'(또는 지난번 시각)이 남았음
+          const at = newValue ? (res.checkedAt || '방금') : '';
+          item.checkedAt = at;
           rowEl.classList.toggle('done', newValue);
-          toast(newValue ? '점검 체크했어요' : '체크 해제했어요');
+          toast(newValue ? ('점검 체크했어요' + (res.checkedAt ? ' · ' + res.checkedAt : '')) : '체크 해제했어요');
           // [v5.2] [등록] 화면의 '점검 체크'와 [등록] 버튼 숫자도 바로 맞춤
           //        (그 줄이 등록 화면의 현장 줄일 때만. 여러 대 현장의 호기 줄 B 는 등록 화면과 상관없음)
           const rs = reg && rgSiteByRow[item.row];
           if (rs) {
             rs.checked = newValue;
-            rs.checkedAt = newValue ? (rs.checkedAt || '방금') : '';
+            rs.checkedAt = at;
             rgUpdateBadge();
           }
           renderList(); // 펼치기 버튼의 "점검 2/4" 숫자를 맞추려고 다시 그림 (스크롤 위치는 유지됨)
