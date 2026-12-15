@@ -15,6 +15,7 @@
   ============================================================
    파일명: Index.html  (Apps Script 편집기에서 "+ → HTML" 로 만들고 이름을 Index 로)
    기능:   폰에 보이는 화면. 시트 데이터는 Code.gs 의 getSheetData / updateRow 로 주고받음
+   [v8.7 2026-12-16] '해지' 도 빨간 칩 (현장명 끝·비고에서 따로 떨어진 '해지')
    [v8.6 2026-12-16] 비고(H열)에 있는 같은 표시도 칩으로 (splitNoteTags) — 영문 표시(MR·FM·HRTS·miri)는 어디 있든, 한글 표시(미리·분기·격월·문자·통화 등)는 쉼표·줄바꿈·괄호로 따로 떨어져 있을 때만 ('관리인 통화 후 출입' 같은 문장은 그대로). 시트 비고·검색·수정 창은 안 바뀜
    [v8.5 2026-12-16] 현장명 끝 표시(MR·HRTS·FM·미리·분기·격월·3개월·문자·통화·☎·일지·공문 등)를 이름에서 떼어 색 칩으로 (nameNode / NAME_TAGS) — 시트 이름은 안 바뀜, 검색도 그대로
    [v8.4 2026-12-15] 웹앱에서 점검 체크하면 '방금' 대신 시트 C열 실제 시각(15일 10시) · [점검] 줄에 '✓ 시각' 표시 · 실패 안내는 글자로만
@@ -849,7 +850,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.6] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.7] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -899,7 +900,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.6' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v8.7' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1258,7 +1259,8 @@ function __startApp() {
     [/^(통화|전화|☎)$/, () => '통화', 'nt-call'],
     [/^일지$/, () => '일지', 'nt-call'],
     [/^공문$/, () => '공문', 'nt-call'],
-    [/^관리자\s*[xX×]$/, () => '관리자 없음', 'nt-warn']
+    [/^관리자\s*[xX×]$/, () => '관리자 없음', 'nt-warn'],
+    [/^해지$/, () => '해지', 'nt-warn']   // [v8.7] 계약 해지 현장
   ];
   function nameTagOf_(t) {
     t = String(t || '').trim();
