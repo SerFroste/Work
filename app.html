@@ -15,6 +15,8 @@
   ============================================================
    파일명: Index.html  (Apps Script 편집기에서 "+ → HTML" 로 만들고 이름을 Index 로)
    기능:   폰에 보이는 화면. 시트 데이터는 Code.gs 의 getSheetData / updateRow 로 주고받음
+   [v8.6 2026-12-16] 비고(H열)에 있는 같은 표시도 칩으로 (splitNoteTags) — 영문 표시(MR·FM·HRTS·miri)는 어디 있든, 한글 표시(미리·분기·격월·문자·통화 등)는 쉼표·줄바꿈·괄호로 따로 떨어져 있을 때만 ('관리인 통화 후 출입' 같은 문장은 그대로). 시트 비고·검색·수정 창은 안 바뀜
+   [v8.5 2026-12-16] 현장명 끝 표시(MR·HRTS·FM·미리·분기·격월·3개월·문자·통화·☎·일지·공문 등)를 이름에서 떼어 색 칩으로 (nameNode / NAME_TAGS) — 시트 이름은 안 바뀜, 검색도 그대로
    [v8.4 2026-12-15] 웹앱에서 점검 체크하면 '방금' 대신 시트 C열 실제 시각(15일 10시) · [점검] 줄에 '✓ 시각' 표시 · 실패 안내는 글자로만
 
    [v2 변경사항] — 바뀐 곳마다 "[v2]" 주석을 달아둠
@@ -370,6 +372,17 @@
     .insp-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
     .id-link { color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.875rem; }
     .badge { font-size: 0.75rem; font-weight: 700; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+    /* [v8.5] 현장명 표시 칩 — 종류별 색 (설비 = 회색 · HRTS = 남색 · 주기 = 보라 · 연락 = 초록 · 미리 = 노랑 · 주의 = 빨강) */
+    .nm-tags { display: inline-flex; flex-wrap: wrap; gap: 3px; margin-left: 6px; vertical-align: 1px; }
+    .nt { font-size: 0.6875rem; font-weight: 700; padding: 0 5px; border-radius: 5px; line-height: 1.5; white-space: nowrap; }
+    .nt-eq { background: #e2e8f0; color: #334155; }
+    .nt-hrts { background: #e0e7ff; color: #3730a3; }
+    .nt-cyc { background: #ede9fe; color: #6d28d9; }
+    .nt-call { background: #dcfce7; color: #166534; }
+    .nt-miri { background: #fef3c7; color: #92400e; }
+    .nt-warn { background: #fee2e2; color: #b91c1c; }
+    .note .nm-tags { margin: 0 6px 0 0; vertical-align: 0; }   /* [v8.6] 비고 칩은 맨 앞 */
+    .note.tags-only { background: none; padding-left: 0; padding-right: 0; }
     .b-pass { background: #f0fdf4; color: #15803d; }
     .b-conv { background: #fef9c3; color: #854d0e; }
     .b-cond { background: #ffedd5; color: #c2410c; }
@@ -836,7 +849,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.4] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.6] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -886,7 +899,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.4' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v8.6' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1231,6 +1244,102 @@ function __startApp() {
     return node;
   }
 
+  // [v8.5] 현장명 끝 표시 → 칩. 끝에서부터 '(…)' 또는 띄어 쓴/괄호 뒤 낱말을 떼되, 아는 표시일 때만 (이름 속 괄호 '(JH)'·'(가나)'·'(10)' 은 그대로)
+  const NAME_TAGS = [
+    [/^MRS?\d*$/i, m => m.toUpperCase(), 'nt-eq'],
+    [/^FM$/i, () => 'FM', 'nt-eq'],
+    [/^HRTS$/i, () => 'HRTS', 'nt-hrts'],
+    [/^(miri|미리)$/i, () => '미리', 'nt-miri'],
+    [/^분기(점검)?$/, () => '분기', 'nt-cyc'],
+    [/^격월(점검)?$/, () => '격월', 'nt-cyc'],
+    [/^\d{1,2}개월(점검)?$/, m => m.replace('점검', ''), 'nt-cyc'],
+    [/^\d{1,2}월(\s*[,·]\s*\d{1,2}월)+$/, m => m.replace(/\s+/g, ''), 'nt-cyc'],
+    [/^문자$/, () => '문자', 'nt-call'],
+    [/^(통화|전화|☎)$/, () => '통화', 'nt-call'],
+    [/^일지$/, () => '일지', 'nt-call'],
+    [/^공문$/, () => '공문', 'nt-call'],
+    [/^관리자\s*[xX×]$/, () => '관리자 없음', 'nt-warn']
+  ];
+  function nameTagOf_(t) {
+    t = String(t || '').trim();
+    for (const [re, lab, cls] of NAME_TAGS) if (re.test(t)) return { label: lab(t), cls };
+    return null;
+  }
+  // 괄호 안 하나를 표시들로 (전부 아는 표시일 때만) — '일지☎' → 일지·통화, 'FM,HRTS' → FM·HRTS
+  function nameTagsIn_(inner) {
+    const one = nameTagOf_(inner);
+    if (one) return [one];
+    const parts = inner.replace(/☎/g, ' ☎ ').split(/[\s,·/]+/).filter(Boolean);
+    if (!parts.length) return null;
+    const tags = parts.map(nameTagOf_);
+    return tags.every(Boolean) ? tags : null;
+  }
+  function splitNameTags(name) {
+    const raw = String(name || '');
+    let base = raw;
+    const tags = [];
+    for (let guard = 0; guard < 6; guard++) {
+      let m = base.match(/\(([^()]*)\)\s*$/);
+      if (m) {
+        const ts = nameTagsIn_(m[1]);
+        if (!ts || !base.slice(0, m.index).trim()) break;
+        tags.unshift(...ts); base = base.slice(0, m.index).trimEnd(); continue;
+      }
+      m = base.match(/(^|[\s)])([A-Za-z가-힣☎]+)\s*$/);   // 괄호 없이 붙은 끝 낱말: '(FM)HRTS' · '(MR) 분기' · '… miri'
+      const t = m && nameTagOf_(m[2]);
+      const cut = m ? m.index + m[1].length : 0;
+      if (!t || !base.slice(0, cut).trim()) break;
+      tags.unshift(t); base = base.slice(0, cut).trimEnd();
+    }
+    return { base: base || raw, tags: tags.filter((x, i, a) => a.findIndex(y => y.label === x.label) === i) };
+  }
+  // [v8.6] 비고 글에서 표시 떼기 — 영문 표시는 낱말로 있으면 어디서든, 한글 표시는 (괄호) 안이거나 쉼표·/·줄바꿈으로 떨어진 한 덩어리일 때만
+  const NOTE_LATIN_TAG = /^(MRS?\d*|FM|HRTS|miri)$/i;
+  function splitNoteTags(note) {
+    const raw = String(note || '');
+    const tags = [];
+    const add = ts => ts.forEach(t => { if (!tags.some(x => x.label === t.label)) tags.push(t); });
+    const lines = raw.split('\n').map(line => {
+      let found = false;
+      let t = line.replace(/\(([^()]*)\)/g, (m, inner) => {          // (미리) · (FM,HRTS) · (일지☎)
+        const ts = nameTagsIn_(inner);
+        if (!ts) return m;
+        add(ts); found = true; return ' ';
+      });
+      t = t.replace(/[^,/·]+/g, seg => {                              // 쉼표·/·· 로 나뉜 덩어리
+        const words = seg.trim().replace(/☎/g, ' ☎ ').split(/\s+/).filter(Boolean);
+        if (!words.length) return seg;
+        const ts = words.map(nameTagOf_);
+        if (ts.every(Boolean)) { add(ts); found = true; return ' '; }  // 덩어리 전체가 표시
+        const keep = words.filter(w => {                               // 문장 속에서는 영문 표시만 뗌
+          if (!NOTE_LATIN_TAG.test(w)) return true;
+          add([nameTagOf_(w)]); found = true; return false;
+        });
+        if (keep.length === words.length) return seg;
+        return (/^\s/.test(seg) ? ' ' : '') + keep.join(' ') + (/\s$/.test(seg) ? ' ' : '');
+      });
+      if (!found) return { t: line, gone: false };
+      t = t.replace(/\s*([,/·])(\s*[,/·])+/g, '$1')                    // 남은 구분자 정리
+           .replace(/^[\s,/·]+|[\s,/·]+$/g, '').replace(/[ \t]{2,}/g, ' ');
+      return { t, gone: !t };
+    });
+    const text = lines.filter(l => !l.gone).map(l => l.t).join('\n').replace(/^\n+|\n+$/g, '');
+    return { text, tags };
+  }
+
+  // 이름 + 칩 (글자는 모두 textContent)
+  function nameNode(tag, className, name) {
+    const node = el(tag, className);
+    const r = splitNameTags(name);
+    node.appendChild(document.createTextNode(r.base));
+    if (r.tags.length) {
+      const box = el('span', 'nm-tags');
+      r.tags.forEach(t => box.appendChild(el('span', 'nt ' + t.cls, t.label)));
+      node.appendChild(box);
+    }
+    return node;
+  }
+
   // 위쪽 요약칸 (남은 점검 대수 등)
   function renderSummary(summary) {
     const box = document.getElementById('summary');
@@ -1274,7 +1383,7 @@ function __startApp() {
         const isOpen = !!q || openB.has(site.row);
         const b = el('button', 'blk' + (isOpen ? ' open' : ''));
         b.dataset.k = 'b' + site.row;
-        b.appendChild(el('span', 'bn', (isOpen ? '▾ ' : '▸ ') + (site.name || '(블록)')));
+        b.appendChild(nameNode('span', 'bn', (isOpen ? '▾ ' : '▸ ') + (site.name || '(블록)')));   // [v8.5]
         b.appendChild(el('span', 'bc', `${members.length}곳 · ${units}대 · 점검 ${done}/${units}`));
         b.onclick = () => {
           if (openB.has(site.row)) openB.delete(site.row); else openB.add(site.row);
@@ -1336,7 +1445,7 @@ function __startApp() {
 
     // (2) 내용: 현장명 / 대수·기종·ID·P/No / 비고
     const body = el('div', 'body');
-    body.appendChild(el('div', 'name', item.name || '(이름 없음)'));
+    body.appendChild(nameNode('div', 'name', item.name || '(이름 없음)'));   // [v8.5] 표시 칩
 
     const meta = el('div', 'meta');
     if (item.checked && item.checkedAt) meta.appendChild(el('span', 'chk-at', '✓ ' + item.checkedAt));   // [v8.4] 시트 C 점검날짜와 같은 시각
@@ -1353,7 +1462,15 @@ function __startApp() {
     body.appendChild(meta);
 
     if (item.note) {
-      const note = el('div', 'note', item.note);
+      // [v8.6] 비고 속 표시(MR·HRTS·미리·통화 …)는 맨 앞 칩으로, 나머지 글은 그대로
+      const nr = splitNoteTags(item.note);
+      const note = el('div', 'note' + (nr.text ? '' : ' tags-only'));
+      if (nr.tags.length) {
+        const box = el('span', 'nm-tags');
+        nr.tags.forEach(t => box.appendChild(el('span', 'nt ' + t.cls, t.label)));
+        note.appendChild(box);
+      }
+      if (nr.text) note.appendChild(document.createTextNode(nr.text));
       // [v2] 촘촘히 보기에서는 비고가 한 줄로 줄어 있음 → 누르면 전체 펼침/접기
       note.onclick = () => { if (compact) note.classList.toggle('expanded'); };
       body.appendChild(note);
@@ -2300,7 +2417,7 @@ function __startApp() {
     // 머리줄: 현장명 · n대 · (모두 같으면) 검사준비 · 지적 n대 · 예정일
     const head = el('div', 'item insp-head');
     const body = el('div', 'body');
-    body.appendChild(el('div', 'name', g.parentName || '(이름 없음)'));
+    body.appendChild(nameNode('div', 'name', g.parentName || '(이름 없음)'));   // [v8.5]
     const meta = el('div', 'meta');
     meta.appendChild(el('span', '', g.items.length + '대'));
     const preps = Array.from(new Set(g.items.map(it => it.prep).filter(Boolean)));
@@ -2341,7 +2458,7 @@ function __startApp() {
     const body = el('div', 'body');
 
     const line1 = el('div', 'insp-line');
-    line1.appendChild(el('span', 'name', it.name || '(이름 없음)'));
+    line1.appendChild(nameNode('span', 'name', it.name || '(이름 없음)'));   // [v8.5]
     if (it.result) line1.appendChild(el('span', 'badge ' + resultClass(it.result), it.result));
     const a = el('a', 'id-link', it.id + ' ↗');
     a.href = it.link;
@@ -3706,7 +3823,7 @@ function __startApp() {
     const body = el('div', 'cal-body');
 
     const l1 = el('div', 'cal-line');
-    l1.appendChild(el('span', 'cal-name', c.name));
+    l1.appendChild(nameNode('span', 'cal-name', c.name));   // [v8.5]
     if (c.group || c.units.length > 1) l1.appendChild(el('span', 'cal-cnt', c.units.length + '대'));
     info.kinds.forEach(k => l1.appendChild(el('span', 'badge cal-kind ' + calKindClass(k), k)));
     calDefBadge(l1, c.units, c.group);   // [v6.4]
@@ -3830,7 +3947,7 @@ function __startApp() {
       const row = el('div', 'cal-row');
       const body = el('div', 'cal-body');
       const l1 = el('div', 'cal-line');
-      l1.appendChild(el('span', 'cal-name', g.name));
+      l1.appendChild(nameNode('span', 'cal-name', g.name));   // [v8.5]
       if (g.group) l1.appendChild(el('span', 'cal-cnt', g.units.length + '대'));
       calDefBadge(l1, g.units, g.group);   // [v6.4]
       body.appendChild(l1);
@@ -3864,7 +3981,7 @@ function __startApp() {
       const card = el('div', 'cal-card');
       const row = el('div', 'cal-row');
       const body = el('div', 'cal-body');
-      body.appendChild(el('div', 'cal-name', (it.isChild ? (it.parentName || '') + ' ' : '') + (it.name || it.id)));
+      body.appendChild(nameNode('div', 'cal-name', (it.isChild ? (it.parentName || '') + ' ' : '') + (it.name || it.id)));   // [v8.5]
       body.appendChild(el('div', 'cal-meta', "N열: '" + it.plan + "'"));
       calDefSection(card, body, 'o:' + it.row, [it], false);   // [v6.4]
       row.appendChild(body);
@@ -4044,7 +4161,7 @@ function __startApp() {
     if (!single) {
       const head = el('div', 'item insp-head');
       const body = el('div', 'body');
-      body.appendChild(el('div', 'name', g.parentName || '(이름 없음)'));
+      body.appendChild(nameNode('div', 'name', g.parentName || '(이름 없음)'));   // [v8.5]
       const meta = el('div', 'meta');
       meta.appendChild(el('span', '', g.xs.length + '대'));
       const labels = Array.from(new Set(g.xs.map(x => inspEvLabel(x.ev))));
