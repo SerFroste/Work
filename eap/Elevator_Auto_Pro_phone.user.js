@@ -1316,7 +1316,11 @@ window.__EAP_CONTENT__ = 1;
             //   · 자동: 바로 시작하지 않음 (주소로 들어온 요청이라) → 그 날짜만 골라 두고 대기 창에서 [자동]·[시작]을 사람이 누름
             let intent = window.__EAP_INTENT__ || null;
             function tryIntent() {
-                if (!intent || syncing() || !Array.isArray(queue)) return;
+                if (!intent) return;
+                if (syncing() || !Array.isArray(queue)) {   // 시트 반영·목록 받기가 끝나지 않았으면 1.5초 뒤 다시 (최대 8번)
+                    if ((tryIntent.n = (tryIntent.n || 0) + 1) <= 8) setTimeout(tryIntent, 1500);
+                    return;
+                }
                 const it0 = intent; intent = null; window.__EAP_INTENT__ = null;   // 한 번만
                 if (!it0.at || Date.now() - it0.at > 10 * 60000) return;   // 10분 넘은 요청은 버림
                 const r0 = loadRun();
