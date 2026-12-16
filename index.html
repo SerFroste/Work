@@ -15,6 +15,7 @@
   ============================================================
    파일명: Index.html  (Apps Script 편집기에서 "+ → HTML" 로 만들고 이름을 Index 로)
    기능:   폰에 보이는 화면. 시트 데이터는 Code.gs 의 getSheetData / updateRow 로 주고받음
+   [v8.9 2026-12-16] [등록] 아래 [전산 등록] → 폰 등록 기능(유저스크립트)으로 국가승강기정보센터에서 이 날짜 계획 바로 등록 (수동/자동 · 연결표로 처음 폰도 자동 연결 · 설치 안 됐으면 설치 안내) — Code.gs regPairToken·__eapPair 와 같이
    [v8.8 2026-12-16] 비고 칩 추가: 비통·비통 불량(빨강) · 경비(초록) · 신규/신규인수(파랑) · 배터리(주황) — 문장 속에 있어도 칩을 붙이고 글은 그대로 둠 (덩어리 전체이거나 날짜·숫자 옆이면 글에서 뗌)
    [v8.7 2026-12-16] '해지' 도 빨간 칩 (현장명 끝·비고에서 따로 떨어진 '해지')
    [v8.6 2026-12-16] 비고(H열)에 있는 같은 표시도 칩으로 (splitNoteTags) — 영문 표시(MR·FM·HRTS·miri)는 어디 있든, 한글 표시(미리·분기·격월·문자·통화 등)는 쉼표·줄바꿈·괄호로 따로 떨어져 있을 때만 ('관리인 통화 후 출입' 같은 문장은 그대로). 시트 비고·검색·수정 창은 안 바뀜
@@ -524,6 +525,18 @@
     .rg-foot .dirty { color: #b45309; }
     .rg-save { height: 46px; padding: 0 20px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 700; }
     .rg-save:disabled { background: #9ca3af; }
+    /* [v8.9] 전산 등록 */
+    .rg-go { height: 46px; margin-left: 8px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 12px; background: #fff; color: var(--accent); font-size: 15px; font-weight: 700; }
+    .rg-go-info { margin: 10px 0; font-size: 14px; line-height: 1.5; }
+    .rg-go-info .ok { color: #15803d; font-weight: 700; }
+    .rg-go-info .warn { color: #b45309; margin-top: 6px; }
+    .rg-go-link { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--accent); }
+    .rg-go-acts { flex-wrap: wrap; }
+    .rg-go-acts button { flex: 0 0 auto; min-width: 72px; }
+    .rg-go-acts .rg-go-btn { flex: 1 1 140px; }
+    .rg-go-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 15px; border: 1px solid #d1d5db; color: #111; background: #fff; }
+    .rg-go-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .rg-go-btn.auto { color: #b91c1c; border-color: #fca5a5; }
 
     .rg-sheet h2 { margin: 0 0 8px; font-size: 1.0625rem; }
     .rg-sheet .sheet-actions button:disabled { opacity: .45; }
@@ -853,7 +866,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.8] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v8.9] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -903,7 +916,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.8' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v8.9' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -3257,6 +3270,10 @@ function __startApp() {
     save.disabled = !keys.length || regSaving;
     save.onclick = saveReg;
     foot.appendChild(save);
+    // [v8.9] 전산 등록 — 폰 등록 기능(유저스크립트)으로 국가승강기정보센터에서 이 날짜 계획을 바로 등록
+    const go = el('button', 'rg-go', '전산 등록');
+    go.onclick = () => { regSheetState = { type: 'go', auto: false }; renderRegSheet(); openRegSheet(); };
+    foot.appendChild(go);
   }
 
   // ---------- 계획 바꾸기 ----------
@@ -3313,7 +3330,92 @@ function __startApp() {
     if (st.type === 'add') rgSheetAdd(box, st);
     else if (st.type === 'time') rgSheetTime(box, st);
     else if (st.type === 'dur') rgSheetDur(box, st);   // [v7.5]
+    else if (st.type === 'go') rgSheetGo(box, st);     // [v8.9]
     else rgSheetTravel(box, st);
+  }
+
+  // ============================================================
+  // [v8.9] [전산 등록] 창 — 폰 웹앱에서 시간표를 짠 뒤 바로 국가승강기정보센터 등록
+  //   1) 저장 안 한 계획이 있으면 먼저 저장 (대기 목록은 저장된 '등록계획'을 읽음)
+  //   2) 서버에서 연결표(10분짜리 무작위 글자)를 받아 둠 → 처음 쓰는 폰도 연결 코드 붙여넣기 없이 연결
+  //   3) [수동/자동으로 시작] = 국가승강기정보센터를 새 탭으로 엶 (주소 끝 #eapgo=…: 모드·날짜·연결표만, 키 없음)
+  //      → 폰 등록 기능이 로그인 뒤 등록관리 화면으로 가서 그 날짜·로그인 계정 건을 시작 (자동은 거기서 한 번 더 확인)
+  //   · 이 폰에 등록 기능이 없으면(유저스크립트가 이 화면에 data-eap-phone 을 붙임) 설치 안내를 먼저 보여 줌
+  // ============================================================
+  const EAP_INSTALL_URL = 'https://serfroste.github.io/Work/eap/';
+  function rgEnv() {
+    const ua = navigator.userAgent || '';
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    return {
+      ios: ios, android: android, mobile: ios || android,
+      chromeAndroid: android && /Chrome\//.test(ua) && !/EdgA|Firefox|SamsungBrowser|OPR|Whale/.test(ua),
+      standalone: !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
+      installed: document.documentElement.getAttribute('data-eap-phone') || ''
+    };
+  }
+  function rgSheetGo(box, st) {
+    const env = rgEnv();
+    box.appendChild(el('h2', '', `${rgDateTitle(regDate)} 전산 등록`));
+    box.appendChild(el('div', 'rg-sub', '국가승강기정보센터에 로그인한 계정의 이 날짜 계획(저장된 것)을 등록해요. 로그인은 직접 해 주세요.'));
+    const info = el('div', 'rg-go-info');
+    box.appendChild(info);
+    const line = (txt, cls) => info.appendChild(el('div', cls || '', txt));
+    if (env.installed) line(`✓ 이 폰에 등록 기능이 있어요 (${env.installed})`, 'ok');
+    else if (env.standalone) line('홈 화면 아이콘으로 연 웹앱이라 등록 기능을 확인할 수 없어요. 아래 버튼이 안 되면 이 웹앱을 사파리(안드로이드는 Edge·Firefox)로 열어 주세요. 아이폰 iOS 26 은 홈 화면에 추가할 때 "웹 앱으로 열기"를 끄면 사파리로 열려요.', 'warn');
+    else if (env.chromeAndroid) line('안드로이드 크롬은 등록 기능(확장·유저스크립트)을 쓸 수 없어요 → Edge 또는 Firefox 로 이 웹앱을 열어 주세요.', 'warn');
+    else if (env.mobile) line('이 폰(브라우저)에 등록 기능이 아직 없어요 — 처음 한 번만 설치 (3~4번 누르면 끝)', 'warn');
+    else line('PC 는 크롬 확장 대기 창에서 시작해도 돼요. (이 버튼은 폰 등록 기능용)', '');
+    if (!env.installed) {
+      const a = el('a', 'rg-go-link', '설치 안내 열기');
+      a.href = EAP_INSTALL_URL; a.target = '_blank'; a.rel = 'noopener';
+      info.appendChild(a);
+    }
+    const dirty = rgDirtyKeys().length;
+    const actions = el('div', 'sheet-actions rg-go-acts');
+    const close = el('button', '', '닫기');
+    close.onclick = closeRegSheet;
+    actions.appendChild(close);
+    if (dirty) {
+      info.appendChild(el('div', 'warn', '저장 안 한 계획이 있어요 — 먼저 저장해야 등록 대기 목록에 들어가요'));
+      const sv = el('button', 'primary', regSaving ? '저장 중...' : '저장하고 준비');
+      sv.disabled = regSaving;
+      sv.onclick = () => { const p = saveReg(); if (p && p.then) p.then(() => { if (regSheetState === st) renderRegSheet(); }); renderRegSheet(); };
+      actions.appendChild(sv);
+      box.appendChild(actions);
+      return;
+    }
+    // 연결표 받기 (8분 넘으면 새로)
+    if (!st.tok || Date.now() - st.tokAt > 8 * 60000) {
+      if (!st.loading) {
+        st.loading = true; st.err = '';
+        callServer('regPairToken')
+          .then(r => { st.tok = r.token; st.tokAt = Date.now(); })
+          .catch(err => { st.err = err.message; })
+          .finally(() => { st.loading = false; if (regSheetState === st) renderRegSheet(); });
+      }
+      if (st.err) info.appendChild(el('div', 'warn', '준비 실패: ' + st.err));
+      const wait = el('button', 'primary', st.err ? '다시 시도' : '준비 중...');
+      wait.disabled = !st.err;
+      wait.onclick = () => { st.err = ''; renderRegSheet(); };
+      actions.appendChild(wait);
+      box.appendChild(actions);
+      return;
+    }
+    const url = m => `https://www.elevator.go.kr/mng/MainPage.do#eapgo=1&m=${m}&d=${regDate}&p=${st.tok}`;
+    const opened = () => { st.tok = ''; toast('국가승강기정보센터에서 로그인하면 바로 등록 화면으로 넘어가요'); setTimeout(closeRegSheet, 300); };
+    const man = el('a', 'rg-go-btn primary', '▶ 수동으로 시작');
+    man.href = url('manual'); man.target = '_blank';
+    man.onclick = opened;
+    const auto = el('a', 'rg-go-btn auto', st.auto ? '⚠ 자동 등록 — 한 번 더 누르면 열어요' : '자동으로 시작');
+    auto.href = url('auto'); auto.target = '_blank';
+    auto.onclick = e => {
+      if (!st.auto) { e.preventDefault(); st.auto = true; renderRegSheet(); setTimeout(() => { if (st.auto) { st.auto = false; if (regSheetState === st) renderRegSheet(); } }, 6000); return; }
+      opened();
+    };
+    box.appendChild(el('div', 'rg-sub', '수동: 건마다 입력된 창을 확인하고 [점검등록]은 직접 · 자동: 국가승강기정보센터 대기 창에서 한 번 더 확인한 뒤 끝까지 자동'));
+    actions.appendChild(man); actions.appendChild(auto);
+    box.appendChild(actions);
   }
 
   function rgSheetAdd(box, st) {
@@ -3545,12 +3647,13 @@ function __startApp() {
     }
     regSaving = true;
     renderRegFoot();
-    callServer('saveRegisterPlans', { plans: plans })
+    return callServer('saveRegisterPlans', { plans: plans })   // [v8.9] 돌려줌 → [전산 등록]이 저장 끝을 기다림
       .then(res => {
         if (res.ok) {
           keys.forEach(k => { if (regDrafts[k]) regDrafts[k].dirty = false; });
           toast(`저장했어요 · ${res.saved}대` + (res.iChanged ? ` · I열 ${res.iChanged}칸` : ''));
           loadReg();
+          return true;
         } else {
           toast(res.message);
           if (res.stale) { Object.keys(regDrafts).forEach(k => { delete regDrafts[k]; }); loadReg(); }
