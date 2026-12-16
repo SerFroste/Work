@@ -322,15 +322,18 @@
 
     /* ---------- 수정 창 (아래에서 올라오는 창) ---------- */
     .backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 20;
-      display: none; align-items: flex-end;
+      position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 20;
+      display: none; align-items: flex-end; justify-content: center;
     }
     .backdrop.open { display: flex; }
     .sheet {
-      background: var(--card); width: 100%; border-radius: 16px 16px 0 0;
+      background: var(--card); width: 100%; max-width: 760px; border-radius: 16px 16px 0 0;
       padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-      max-height: 90vh; overflow-y: auto;
+      max-height: 92vh; overflow-y: auto; position: relative;
     }
+    /* 위쪽 손잡이 — 아래로 끌면 닫힘 (회사 앱과 같은 모양·동작) */
+    .sheet::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: -8px auto 8px; }
+    .sheet.snap { transition: transform .2s; }
     .sheet h2 { margin: 0 0 4px; font-size: 1.125rem; }
     .sheet .readonly { font-size: 0.8125rem; color: var(--muted); margin-bottom: 12px; }
     .sheet label { display: block; font-size: 0.8125rem; color: var(--muted); margin: 10px 0 4px; }
@@ -438,8 +441,9 @@
     .toast {
       position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));
       transform: translateX(-50%); background: #111827; color: #fff;
-      padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 30;
-      opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90%;
+      padding: 12px 18px; border-radius: 16px; font-size: 14px; line-height: 1.5; z-index: 30;
+      opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 88%;
+      white-space: pre-line; text-align: center; word-break: keep-all;
     }
     .toast.show { opacity: 1; }
     .status { text-align: center; color: var(--muted); padding: 40px 0; }
@@ -866,7 +870,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v8.9] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.0] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -916,7 +920,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v8.9' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.0' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -4402,7 +4406,7 @@ function __startApp() {
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
   // [v4] 새로고침: 지금 보는 화면 데이터만 다시 불러옴
@@ -4467,6 +4471,39 @@ function __startApp() {
   document.getElementById('planBackdrop').onclick = (e) => { if (e.target.id === 'planBackdrop') closePlanEditor(); };
   document.getElementById('regBackdrop').onclick = (e) => { if (e.target.id === 'regBackdrop') closeRegSheet(); };   // [v5]
   document.getElementById('v6Backdrop').onclick = (e) => { if (e.target.id === 'v6Backdrop') closeV6Sheet(); };     // [v6]
+  // 아래에서 올라오는 창: 위쪽 손잡이 부분(48px)을 아래로 끌어 놓으면 닫힘 · 조금만 끌면 제자리로
+  (function () {
+    const CLOSE = { backdrop: closeEditor, planBackdrop: closePlanEditor, regBackdrop: closeRegSheet, v6Backdrop: closeV6Sheet };
+    Object.keys(CLOSE).forEach(id => {
+      const bd = document.getElementById(id), sh = bd && bd.querySelector('.sheet');
+      if (!sh) return;
+      let y0 = null, dy = 0, t0 = 0;
+      sh.addEventListener('touchstart', (e) => {
+        y0 = null;
+        if (e.touches.length !== 1 || sh.scrollTop > 0) return;
+        if (e.touches[0].clientY - sh.getBoundingClientRect().top > 48) return;
+        y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); sh.classList.remove('snap');
+      }, { passive: true });
+      sh.addEventListener('touchmove', (e) => {
+        if (y0 === null) return;
+        dy = Math.max(0, e.touches[0].clientY - y0);
+        sh.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+        if (dy) e.preventDefault();
+      }, { passive: false });
+      const end = () => {
+        if (y0 === null) return;
+        y0 = null;
+        const fast = dy > 40 && dy / Math.max(1, Date.now() - t0) > 0.6;
+        sh.classList.add('snap');
+        if (dy > 90 || fast) {
+          sh.style.transform = 'translateY(100%)';
+          setTimeout(() => { CLOSE[id](); sh.classList.remove('snap'); sh.style.transform = ''; }, 180);
+        } else sh.style.transform = '';
+      };
+      sh.addEventListener('touchend', end);
+      sh.addEventListener('touchcancel', end);
+    });
+  })();
 
   // 다른 앱(지도 등) 갔다가 돌아왔을 때 1분 넘었으면 자동 새로고침
   // → 사수님이 그 사이에 체크한 내용도 반영됨
