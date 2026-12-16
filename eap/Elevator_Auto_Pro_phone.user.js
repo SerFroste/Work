@@ -27,7 +27,10 @@
  *   PC 크롬(MV3)에서 실행이 막힘 → 안드로이드 Edge 의 Tampermonkey(MV3)도 막힐 수 있음 → @grant none 으로 처음부터 페이지에서 돎
  * [안전]
  *   - 연결 코드(시트 주소+키)는 이 폰 브라우저의 이 사이트 저장소(localStorage 'EAP_PHONE_CONNS')에만 — 화면엔 안 보임
- *     (PC 확장처럼 따로 떨어진 저장소가 아니라 사이트 스크립트도 읽을 수 있는 곳 — 그 키로 할 수 있는 건 그 조 시트의 대기 목록·J열 체크·설정 읽기뿐)
+ *     (PC 확장처럼 따로 떨어진 저장소가 아니라 사이트(국가승강기정보센터)의 스크립트도 읽을 수 있는 곳 — 새로 생긴 노출)
+ *     그 키로 그 조 시트 웹앱에 할 수 있는 것: 대기 목록·J열 작업 읽기 · J열 체크(done/verify) · 설정(점검자 이름·아이디) 읽기 ·
+ *     검사일정·지적 대상 목록 읽기 · 검사일정·지적 결과 쓰기(POST). 시트 자체를 열거나 다른 칸을 고칠 수는 없음
+ *     → 키가 샜다고 보이면 시트에서 연결 코드를 새로 만들면 예전 키는 바로 막힘
  *   - 받는 요청은 bridge.js 와 같은 것만: task · queue · done · config · conns · verify
  *   - PC 확장이 이미 깔린 화면(data-eap-bridge)이면 아무것도 안 함
  * [만들기] 이 파일은 build_userscript.py 가 머리말·content.js·background.js 함수(eapDecode·eapUrl·eapConnId)를 붙여 .user.js 로 만듦
@@ -869,6 +872,9 @@ window.__EAP_CONTENT__ = 1;
 
         // 등록 창이 "성공" 또는 "닫힘"을 알려줄 때까지 기다림
         let lastTimingRaw = null;   // [v7.8]
+        // [v7.8] 이 탭이 마지막으로 가려진 시각 — 폰에서 등록 창이 새 탭으로 열리면 이 탭이 가려짐 (= 창은 열렸음)
+        let hiddenAt = 0;
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hiddenAt = Date.now(); });
         async function waitResult() {
             while (true) {
                 const run = loadRun();
@@ -905,7 +911,9 @@ window.__EAP_CONTENT__ = 1;
                     return;
                 }
                 // 등록 창이 열리면 작업(K_TASK)을 가져가서 지움 → 15초 지나도 그대로면 창이 안 열린 것 (팝업 차단 등)
-                if (Date.now() - run.openedAt > (PHONE ? 6000 : 15000) && LS.getRaw(K_TASK) !== null) {   // [v7.8] 폰은 6초
+                // [v7.8] 폰은 6초 — 단, 등록 창이 열려서 이 탭이 가려졌으면(느린 인터넷에서 창이 늦게 뜨는 중) 기다림 (잘못 '탭 필요'로 바뀌지 않게)
+                if (Date.now() - run.openedAt > (PHONE ? 6000 : 15000) && LS.getRaw(K_TASK) !== null &&
+                    !(PHONE && (hiddenAt >= run.openedAt || document.visibilityState === 'hidden'))) {
                     LS.del(K_TASK);
                     tapPause(PHONE ? '' : "주소창 오른쪽 '팝업 차단' 표시가 있으면 이 사이트 팝업 허용");   // [v7.8] 멈춤 대신 [등록 창 열기]
                     return;
