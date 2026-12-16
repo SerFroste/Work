@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!--
+  [v7.9 2026-12-16] 폰 등록 기능 설치 안내 — github.io/Work/eap/index.html 로 올림 (폰등록\설치페이지.html)
+  · 폰·브라우저를 알아보고 해야 할 것만 번호 순서로 (아이폰 사파리 / 안드로이드 Edge·Firefox / 안드로이드 크롬은 안 됨 안내)
+  · 등록 기능(유저스크립트)이 깔려 있으면 이 페이지에도 data-eap-phone(버전)을 붙임 → "✓ 설치됨" · 새 버전이 있으면 [업데이트]
+  · 연결 코드는 여기서 안 다룸 (웹앱 [전산 등록]이 처음 한 번 자동으로 연결)
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폰 등록 기능 설치</title>
+<style>
+  body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; background: #f3f4f6; color: #111; }
+  main { max-width: 560px; margin: 0 auto; padding: 18px 16px 40px; }
+  h1 { font-size: 22px; margin: 4px 0 6px; }
+  .sub { color: #4b5563; font-size: 14px; margin-bottom: 14px; }
+  .state { border-radius: 14px; padding: 14px; margin: 12px 0 16px; font-weight: 700; }
+  .state.ok { background: #dcfce7; color: #166534; }
+  .state.no { background: #fef3c7; color: #92400e; }
+  .state.bad { background: #fee2e2; color: #991b1b; }
+  .tabs { display: flex; gap: 6px; margin: 10px 0; }
+  .tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #d1d5db; background: #fff; font-size: 15px; }
+  .tabs button.on { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+  ol { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  li { background: #fff; border-radius: 14px; padding: 14px 14px 14px 52px; margin-bottom: 10px; position: relative; box-shadow: 0 1px 2px #0001; }
+  li::before { counter-increment: s; content: counter(s); position: absolute; left: 14px; top: 14px; width: 28px; height: 28px; border-radius: 50%; background: #1d4ed8; color: #fff; text-align: center; line-height: 28px; font-weight: 700; }
+  li b { display: block; margin-bottom: 4px; }
+  .btn { display: block; text-align: center; margin-top: 10px; padding: 13px; border-radius: 12px; background: #1d4ed8; color: #fff; text-decoration: none; font-weight: 700; font-size: 17px; border: 0; width: 100%; box-sizing: border-box; }
+  .btn.sec { background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
+  .small { font-size: 13px; color: #6b7280; margin-top: 6px; }
+  .after { background: #eff6ff; border-radius: 14px; padding: 14px; margin-top: 14px; font-size: 15px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>폰 등록 기능 설치</h1>
+  <div class="sub">웹앱 [등록]에서 시간표를 짠 뒤 폰으로 바로 국가승강기정보센터 점검 등록을 하려면 처음 한 번만 설치해요. 연결 코드는 필요 없어요.</div>
+
+  <div id="state" class="state no">확인 중...</div>
+
+  <div class="tabs">
+    <button id="tIos">아이폰</button>
+    <button id="tAnd">안드로이드</button>
+  </div>
+
+  <section id="ios" hidden>
+    <ol>
+      <li><b>Userscripts 앱 받기 (무료)</b>
+        <a class="btn" href="https://apps.apple.com/app/userscripts/id1463298887">App Store 에서 받기</a>
+        <div class="small">받은 뒤 앱을 한 번 열어요. 저장 폴더를 고르라고 하면 아무 폴더나 골라요 (예: '나의 iPhone' 안 새 폴더).</div></li>
+      <li><b>사파리에서 Userscripts 켜기</b>
+        설정 → 앱 → Safari → 확장 프로그램 → <b style="display:inline">Userscripts</b> 켜기 → '다른 웹 사이트' <b style="display:inline">허용</b>
+        <div class="small">iOS 17 이하: 설정 → Safari → 확장 프로그램</div></li>
+      <li><b>등록 기능 설치</b>
+        <a class="btn inst" href="#">등록 기능 설치</a>
+        <div class="small">열린 화면에서 주소창 옆 <b style="display:inline">퍼즐(확장) 버튼 → Userscripts</b> 를 누르면 [설치(Install)] 가 나와요.</div></li>
+      <li><b>확인</b> 이 페이지를 새로고침 → 맨 위가 초록색 "✓ 설치됨" 이면 끝
+        <button class="btn sec" onclick="location.reload()">새로고침</button></li>
+    </ol>
+  </section>
+
+  <section id="and" hidden>
+    <div id="chromeWarn" class="state bad" hidden>안드로이드 크롬은 확장(유저스크립트)을 쓸 수 없어요 (구글이 아직 막아 둠). 아래 1번 Edge 로 이 페이지를 다시 열어 주세요.</div>
+    <ol>
+      <li><b>Microsoft Edge 받기 (무료)</b>
+        <a class="btn" href="https://play.google.com/store/apps/details?id=com.microsoft.emmx">Play 스토어에서 받기</a>
+        <button class="btn sec" id="copy">이 페이지 주소 복사 → Edge 에 붙여넣기</button>
+        <div class="small">이미 Edge(또는 Firefox)로 보고 있으면 건너뛰기</div></li>
+      <li><b>Tampermonkey 넣기</b>
+        Edge 아래 메뉴(≡) → 확장 → <b style="display:inline">Tampermonkey [받기]</b>
+        <div class="small">Firefox 는 <a href="https://addons.mozilla.org/firefox/addon/tampermonkey/">여기서 Tampermonkey 추가</a>. '사용자 스크립트 허용'을 켜라고 나오면 켜기.</div></li>
+      <li><b>등록 기능 설치</b>
+        <a class="btn inst" href="#">등록 기능 설치</a>
+        <div class="small">Tampermonkey 화면이 뜨면 [설치]</div></li>
+      <li><b>확인</b> 이 페이지를 새로고침 → 맨 위가 초록색 "✓ 설치됨" 이면 끝
+        <button class="btn sec" onclick="location.reload()">새로고침</button></li>
+    </ol>
+  </section>
+
+  <div class="after">
+    <b>설치한 뒤 쓰는 법</b><br>
+    웹앱을 <b>설치한 그 브라우저</b>(아이폰 사파리 · 안드로이드 Edge)로 열고 [등록] → 시간표 → 아래 [전산 등록] → [수동/자동으로 시작]<br>
+    → 국가승강기정보센터 로그인만 하면 등록 화면으로 넘어가 바로 시작해요. 처음 한 번은 점검 시트와 자동으로 연결돼요.
+    <div class="small">홈 화면 아이콘으로 연 웹앱에서는 버튼이 안 될 수 있어요 → 브라우저에서 웹앱을 열어 주세요 (아이폰 iOS 26: 홈 화면에 추가할 때 '웹 앱으로 열기' 끄기).</div>
+  </div>
+</main>
+<script>
+  // [v7.9] 설치 파일 주소 · 지금 올라가 있는 버전 (같은 사이트에 있는 .user.js 머리말에서 읽음)
+  var US = 'Elevator_Auto_Pro_phone.user.js';
+  var ua = navigator.userAgent || '';
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var android = /Android/.test(ua);
+  var chromeAndroid = android && /Chrome\//.test(ua) && !/EdgA|Firefox|SamsungBrowser|OPR|Whale/.test(ua);
+  function show(which) {
+    document.getElementById('ios').hidden = which !== 'ios';
+    document.getElementById('and').hidden = which !== 'and';
+    document.getElementById('tIos').className = which === 'ios' ? 'on' : '';
+    document.getElementById('tAnd').className = which === 'and' ? 'on' : '';
+  }
+  document.getElementById('tIos').onclick = function () { show('ios'); };
+  document.getElementById('tAnd').onclick = function () { show('and'); };
+  show(ios ? 'ios' : 'and');
+  document.getElementById('chromeWarn').hidden = !chromeAndroid;
+  Array.prototype.forEach.call(document.querySelectorAll('a.inst'), function (a) { a.href = US + '?v=' + Date.now(); });
+  document.getElementById('copy').onclick = function () {
+    var b = this;
+    (navigator.clipboard ? navigator.clipboard.writeText(location.href) : Promise.reject()).then(function () { b.textContent = '복사했어요 → Edge 주소창에 붙여넣기'; },
+      function () { b.textContent = location.href; });
+  };
+  function ver(a) { return String(a || '').split('.').map(Number); }
+  function older(a, b) { a = ver(a); b = ver(b); for (var i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0); } return false; }
+  function check() {
+    var st = document.getElementById('state');
+    var have = document.documentElement.getAttribute('data-eap-phone');
+    fetch(US + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = /@version\s+([\d.]+)/.exec(t); return m ? m[1] : '';
+    }, function () { return ''; }).then(function (latest) {
+      if (have && latest && older(have, latest)) { st.className = 'state no'; st.textContent = '설치됨 (' + have + ') — 새 버전 ' + latest + ' 이 있어요 → 아래 [등록 기능 설치]를 다시 누르면 업데이트'; }
+      else if (have) { st.className = 'state ok'; st.textContent = '✓ 설치됨 (' + have + ') — 이 폰은 준비 끝! 웹앱 [등록] → [전산 등록]'; }
+      else if (chromeAndroid) { st.className = 'state bad'; st.textContent = '지금 브라우저(크롬)는 안 돼요 → Edge 로'; }
+      else { st.className = 'state no'; st.textContent = '아직 설치 안 됨 — 아래 순서대로 (3~4번 누르면 끝)' + (latest ? ' · 최신 ' + latest : ''); }
+    });
+  }
+  // 유저스크립트가 표시를 붙이는 때를 조금 기다렸다가 확인
+  setTimeout(check, 400);
+</script>
+</body>
+</html>

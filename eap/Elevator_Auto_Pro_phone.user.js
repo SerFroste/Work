@@ -1,10 +1,14 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.8
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.8 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/SelChkElvtrTargetL.do*
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/selfCheckConfirm.do*
+// @match        https://www.elevator.go.kr/mng/MainPage.do*
+// @match        https://www.elevator.go.kr/opn/MainPage.do*
+// @match        https://www.elevator.go.kr/wini/*
+// @match        https://serfroste.github.io/Work/*
 // @run-at       document-start
 // @inject-into  page
 // @noframes
@@ -33,11 +37,26 @@
  *     → 키가 샜다고 보이면 시트에서 연결 코드를 새로 만들면 예전 키는 바로 막힘
  *   - 받는 요청은 bridge.js 와 같은 것만: task · queue · done · config · conns · verify
  *   - PC 확장이 이미 깔린 화면(data-eap-bridge)이면 아무것도 안 함
+ * [v7.9 2026-12-16] 웹앱 [등록] → [전산 등록 시작] 이어 받기 (맨 아래 '웹앱에서 넘어온 요청')
+ *   - 웹앱이 국가승강기정보센터를 주소 끝 #eapgo=…&m=수동/자동&d=날짜[&p=연결표] 로 엶 (키·연결 코드는 주소에 없음)
+ *   - p(연결표) = 웹앱 서버가 10분 동안만 받아 주는 무작위 글자 → 웹앱 서버에 물어 그 조 연결 코드를 받아 저장 (처음 쓰는 폰도 붙여넣기 없음)
+ *   - 로그인 화면 → 안내만 · 로그인된 다른 화면 → '승강기 자체점검 등록관리' 메뉴를 눌러 이동 · 등록관리 화면 → content.js 에 넘김
+ *   - 웹앱·설치 안내 화면(serfroste.github.io)에서는 "깔려 있음" 표시(data-eap-phone)만 하고 끝
  * [만들기] 이 파일은 build_userscript.py 가 머리말·content.js·background.js 함수(eapDecode·eapUrl·eapConnId)를 붙여 .user.js 로 만듦
  */
 (function () {
     'use strict';
     if (window.top !== window) return;
+    var VER = "7.9";
+    // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
+    if (location.hostname === 'serfroste.github.io') {
+        var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
+        if (!mk()) { var mo0 = new MutationObserver(function () { if (mk()) mo0.disconnect(); }); mo0.observe(document, { childList: true }); }
+        return;
+    }
+    if (location.protocol !== 'https:') return;   // http 화면은 저장소가 따로라 아무것도 안 함
+    var LIST_PAGE = /\/mng\/chk\/chkmng\/SelChkElvtrTargetL\.do$/.test(location.pathname);
+    var REG_PAGE = LIST_PAGE || /\/mng\/chk\/chkmng\/selfCheckConfirm\.do$/.test(location.pathname);
     var root = document.documentElement;
     if (root && root.getAttribute('data-eap-bridge') === '1') return;   // PC 확장이 있음 → 확장에 맡김
 
@@ -250,20 +269,121 @@
         var de = document.documentElement;
         if (!de) return false;
         de.setAttribute('data-eap-bridge', '1');   // content.js 가 "연결 준비됨"으로 봄 (bridge.js 와 같음)
-        de.setAttribute('data-eap-phone', "7.8");
+        de.setAttribute('data-eap-phone', VER);
         return true;
     }
+
+    // ============================================================
+    // [v7.9] 웹앱에서 넘어온 요청 (#eapgo=…) — 위 머리말 참고
+    // ============================================================
+    var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님)
+    var K_INTENT = 'EAP_PHONE_INTENT', INTENT_MS = 10 * 60000;
+    function intentGet() {
+        try { var v = JSON.parse(sessionStorage.getItem(K_INTENT) || 'null'); return v && v.at && Date.now() - v.at < INTENT_MS ? v : null; } catch (e) { return null; }
+    }
+    function intentSet(v) { try { if (v) sessionStorage.setItem(K_INTENT, JSON.stringify(v)); else sessionStorage.removeItem(K_INTENT); } catch (e) {} }
+    function readHash() {
+        var h = String(location.hash || '');
+        if (!/^#(?:.*&)?eapgo=/.test(h)) return null;
+        var q = {};
+        h.slice(1).split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) { try { q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) {} } });
+        try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}   // 주소에서 바로 지움
+        return { m: q.m === 'auto' ? 'auto' : 'manual', d: /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : '',
+                 p: /^[A-Za-z0-9]{16,64}$/.test(q.p || '') ? q.p : '', at: Date.now(), nav: 0 };
+    }
+    function postExec(fn, args) {
+        return new Promise(function (ok, fail) {
+            var done = false;
+            var tm = setTimeout(function () { if (!done) { done = true; fail(new Error('웹앱 답이 너무 늦어요')); } }, 30000);
+            _fetch(EXEC, { method: 'POST', redirect: 'follow', credentials: 'omit', cache: 'no-store',
+                           headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+                .then(function (r) { return r.text(); })
+                .then(function (t) { if (done) return; done = true; clearTimeout(tm); try { ok(JSON.parse(t)); } catch (e) { fail(new Error('웹앱 답이 이상해요')); } },
+                      function () { if (done) return; done = true; clearTimeout(tm); fail(new Error('웹앱에 연결하지 못했어요 (인터넷 연결 확인)')); });
+        });
+    }
+    // 연결표 → 그 조 연결 코드 → 시트가 받아 주는지 확인 → 저장 (설정 화면 [연결]과 같은 저장 모양)
+    async function pair(token) {
+        var j = await postExec('__eapPair', [token]);
+        if (!(j && j.ok && j.data && j.data.code)) throw new Error((j && j.error) || '연결표가 맞지 않아요');
+        var c = eapDecode(j.data.code);
+        var d = await httpJson(eapUrl(c.u, 'config', {}, c.k));
+        if (!(d && d.ok && d.inspectors)) throw new Error(d && d.code === 'KEY' ? '시트가 연결 코드를 받지 않아요' : '시트가 설정을 안 줘요');
+        var id = eapConnId(c.u);
+        var l = (await getConns()).filter(function (x) { return x.id !== id; });
+        l.push({ id: id, u: c.u, k: c.k, s: String(d.sheet || c.s || ''), people: Object.keys(d.inspectors || {}).join('·'), savedAt: Date.now() });
+        await saveConns(l);
+        return String(d.sheet || c.s || '점검 시트');
+    }
+    // 화면 맨 위 알림 띠 (닫기 가능)
+    var barHost = null;
+    function banner(msg, kind) {
+        try {
+            if (!document.body) return;
+            if (!barHost) {
+                barHost = document.createElement('div');
+                barHost.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2147483646';
+                barHost.attachShadow({ mode: 'open' }).innerHTML = '<style>div{font:15px/1.4 sans-serif;padding:10px 40px 10px 12px;color:#fff;background:#1d4ed8;box-shadow:0 2px 8px #0004}' +
+                    'div.ok{background:#15803d}div.err{background:#b91c1c}b{position:absolute;right:10px;top:8px;font-size:20px;cursor:pointer}</style><div id="t"></div><b id="x">×</b>';
+                barHost.shadowRoot.getElementById('x').onclick = function () { barHost.remove(); barHost = null; };
+                document.body.appendChild(barHost);
+            }
+            var t = barHost.shadowRoot.getElementById('t');
+            t.className = kind || ''; t.textContent = 'Elevator Auto Pro · ' + msg;
+        } catch (e) {}
+    }
+    function domReady() { return new Promise(function (ok) { if (document.readyState !== 'loading') ok(); else document.addEventListener('DOMContentLoaded', function () { ok(); }); }); }
+    // 로그인 안 된 화면 → 안내 · 로그인된 다른 화면 → 등록관리 메뉴 (사이트 메뉴 함수 그대로 = wccPrm 도 사이트가 붙임)
+    function goRegister(it) {
+        if (/\/wini\/login\//i.test(location.pathname)) { banner('로그인하면 바로 자체점검 등록 화면으로 넘어가요'); return; }
+        var link = document.querySelector('a[onclick*="SelChkElvtrTargetL"]');
+        var logged = !!document.querySelector('a[href*="LogoutProc"]');
+        if (!link && !logged) { banner('로그인하면 바로 자체점검 등록 화면으로 넘어가요'); return; }
+        if (it.nav >= 4) { banner('등록 화면으로 자동으로 못 갔어요 — 메뉴에서 [승강기 자체점검 등록관리]를 눌러 주세요', 'err'); return; }
+        it.nav++; intentSet(it);
+        banner('자체점검 등록 화면으로 가는 중...');
+        if (link) link.click(); else location.href = '/mng/MainPage.do';
+    }
+    var intent = readHash();
+    if (intent) intentSet(intent); else intent = intentGet();
+    if (intent && LIST_PAGE && !intent.p) {   // 등록관리 화면 → content.js 가 대기 목록을 받은 뒤 처리 (한 번만)
+        window.__EAP_INTENT__ = { m: intent.m, d: intent.d, at: intent.at };
+        intentSet(null);
+    } else if (intent && !(REG_PAGE && !LIST_PAGE)) {
+        (async function () {
+            await domReady();
+            if (intent.p) {   // 처음 쓰는 폰: 연결표로 연결 (실패하면 다음 화면에서 한 번 더 — 연결표는 10분 동안 됨)
+                banner('점검 시트와 연결하는 중...');
+                try {
+                    var nm = await pair(intent.p);
+                    intent.p = ''; intentSet(intent);
+                    banner(nm + ' 에 연결했어요', 'ok');
+                } catch (e) {
+                    logErr('연결표', e && e.message);
+                    banner('시트 연결 실패: ' + (e && e.message) + ' — 웹앱에서 [전산 등록 시작]을 다시 눌러 주세요', 'err');
+                    if (/맞지 않아요|받지 않아요/.test(String(e && e.message))) { intent.p = ''; intentSet(intent); }
+                    return;
+                }
+                if (LIST_PAGE) { location.reload(); return; }   // 대기 창이 새 연결로 다시 받음
+            }
+            goRegister(intent);
+        })();
+    }
+
+    if (!REG_PAGE) return;   // 등록관리·등록 창이 아니면 대기 창(content.js)은 안 띄움
     if (!mark()) { var mo = new MutationObserver(function () { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.8) ====
+// ==== 아래는 확장 content.js 그대로 (7.9) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
 /**
  * ============================================================
- *  Elevator Auto Pro — content.js  (v7.8, 2026-12-16 · v7.5 2026-12-15 · v7.0 2026-12-14 · v6.5 2026-12-07 · v6.1 2026-11-29)
+ *  Elevator Auto Pro — content.js  (v7.9, 2026-12-16 · v7.5 2026-12-15 · v7.0 2026-12-14 · v6.5 2026-12-07 · v6.1 2026-11-29)
+ *  [v7.9 2026-12-16] 폰 웹앱 [등록] → [전산 등록 시작] 연결: 폰판이 넘겨 준 요청(window.__EAP_INTENT__)대로 그 날짜·로그인 계정 건을 골라
+ *     수동은 바로 시작(그 대기열은 저장된 모드와 상관없이 수동 고정) · 자동은 바로 시작 안 하고 대기 창에서 사람이 [시작] (PC 확장은 요청을 안 만듦 → 그대로)
  *  [v7.8 2026-12-16] 이번 달 이미 등록된 승강기는 사이트 '점검대상' 목록에서 아예 빠짐 → 검색 0건일 때도 전산 등록 확인(verify) 뒤 완료 처리
  *     검색 전에 사이트 검색칸(년·월)·처음 목록 받기가 끝나기를 기다림 (페이지가 막 열렸을 때 '점검일자 필수' 알림·결과 덮어쓰기 막기)
  *  [v7.8 2026-12-16] 폰(유저스크립트판)과 같은 파일 — 등록 창(팝업)이 막히면 멈추지 않고 대기 창에 [등록 창 열기] 버튼
@@ -763,7 +883,9 @@ window.__EAP_CONTENT__ = 1;
         }
 
         function taskFor(it) {
-            let mode = getMode();
+            // [v7.9] 웹앱 [전산 등록 시작 — 수동]으로 시작한 대기열은 이 폰에 '자동'이 저장돼 있어도 끝까지 수동 (거꾸로 자동으로 바꾸는 일은 없음)
+            const run0 = loadRun();
+            let mode = run0 && run0.forceMode === 'manual' ? 'manual' : getMode();
             if (mode === 'auto' && (autoBlockReason(it) || it.deferred)) mode = 'manual';   // [v7.5] 앞에서 자동이 멈춘 건은 수동으로   // 시간 계획 없는 건·[v5.2] 인수·리모델링 8개월 이하는 자동 안 함
             const [sH, sM] = (it.start || '09:00').split(':');
             const [eH, eM] = (it.end || '09:30').split(':');
@@ -1180,11 +1302,41 @@ window.__EAP_CONTENT__ = 1;
                 stale = 0;   // [v7.2] 이제 최신 (못 받았으면 queue=false 라 지난번 목록은 안 보임)
                 if (anyOk) LS.set('EAP_QCACHE', { at: Date.now(), checkedAt: checkedAt, items: all });
                 render();
+                try { tryIntent(); } catch (e) { console.log('[Elevator Auto Pro] 웹앱 요청 오류: ' + (e && e.message)); }   // [v7.9]
                 // [v7.0] 방금 등록한 건이 서버 목록에 아직 있으면(시트 반영이 늦음) 4초 뒤 한 번 더 받음 (최대 3번)
                 if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
                 if (queue && queue.some(hidden) && (loadQueue.tries = (again === 'retry' ? (loadQueue.tries || 0) + 1 : 1)) <= 3) {
                     retryTimer = setTimeout(() => { retryTimer = null; const r = loadRun(); if (!(r && (r.state === 'running' || r.state === 'paused'))) loadQueue('retry'); }, 4000);
                 }
+            }
+
+            // [v7.9] 폰 웹앱 [전산 등록 시작]으로 들어온 요청 — 폰판(shim)이 window.__EAP_INTENT__ = { m:'manual'|'auto', d:'YYYY-MM-DD', at } 로 넘김
+            //   PC 확장은 이 값을 만들지 않음 → PC 동작은 그대로
+            //   · 수동: 그 날짜 + 지금 로그인 계정 건으로 바로 시작 (이 대기열만 수동 고정)
+            //   · 자동: 바로 시작하지 않음 (주소로 들어온 요청이라) → 그 날짜만 골라 두고 대기 창에서 [자동]·[시작]을 사람이 누름
+            let intent = window.__EAP_INTENT__ || null;
+            function tryIntent() {
+                if (!intent || syncing() || !Array.isArray(queue)) return;
+                const it0 = intent; intent = null; window.__EAP_INTENT__ = null;   // 한 번만
+                if (!it0.at || Date.now() - it0.at > 10 * 60000) return;   // 10분 넘은 요청은 버림
+                const r0 = loadRun();
+                if (r0 && (r0.state === 'running' || r0.state === 'paused')) { showNotice('이미 진행 중인 대기열이 있어서 웹앱 요청은 건너뛰었어요', true); return; }
+                const day = /^\d{4}-\d{2}-\d{2}$/.test(it0.d || '') ? it0.d : '';
+                const vis = queue.filter(it => !hidden(it) && !otherTeam(it));
+                vis.forEach(it => { if (day && it.date !== day) unchecked.add(ukey(it)); else unchecked.delete(ukey(it)); });
+                const auto = it0.m === 'auto';
+                const picked = vis.filter(it => !unchecked.has(ukey(it)) && !loginBlock(it) && !(auto && autoBlockReason(it)));
+                open = true; LS.set(K_OPEN, 'true');
+                if (!picked.length) { render(); showNotice(`${day ? md(day) + ' ' : ''}등록할 대기 건이 없어요 (이미 등록됐거나 지금 로그인한 계정 건이 아니에요)`, true); return; }
+                if (auto) {
+                    render();
+                    showNotice(`웹앱에서 고른 ${md(day)} ${picked.length}건 — 자동 등록은 안전을 위해 여기서 ${getMode() === 'auto' ? '' : '[자동]을 고르고 '}[▶ 시작]을 눌러 주세요`, true);
+                    attention('자동 등록 확인', '대기 창에서 [시작]을 눌러 주세요');
+                    return;
+                }
+                const run = newRun(picked, '웹앱');
+                run.forceMode = 'manual';
+                saveRun(run); render(); runNext();
             }
 
             const label = it => `${CONNS.length > 1 && it.sheet ? '[' + it.sheet.replace(/\s*점검(시트|표).*$/, '') + '] ' : ''}${it.site}${it.unit ? ' ' + it.unit : ''}`;   // [v6.6] 여러 시트면 앞에 시트 이름
