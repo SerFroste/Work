@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9.1
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.1 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/SelChkElvtrTargetL.do*
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/selfCheckConfirm.do*
 // @match        https://www.elevator.go.kr/mng/MainPage.do*
@@ -11,7 +11,6 @@
 // @match        https://serfroste.github.io/Work/*
 // @run-at       document-start
 // @inject-into  page
-// @noframes
 // @grant        none
 // @updateURL    https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js
 // @downloadURL  https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js
@@ -46,8 +45,18 @@
  */
 (function () {
     'use strict';
-    if (window.top !== window) return;
-    var VER = "7.9";
+    // 화면 안 창(iframe)으로 연 등록 창에서만 돎 — 다른 틀(frame)에서는 아무것도 안 함
+    var IN_FRAME = window.top !== window;
+    if (IN_FRAME) {
+        var okFrame = false;
+        try { okFrame = /\/mng\/chk\/chkmng\/selfCheckConfirm\.do$/.test(location.pathname) && window.parent.__EAP_FRAME__ === 1 && window.parent.location.origin === location.origin; } catch (e) {}
+        if (!okFrame) return;
+        try { window.parent.__eapFrameAlive = Date.now(); } catch (e) {}   // 목록 화면이 "화면 안 창에서도 이 기능이 돈다"를 앎
+        // 사이트 등록 창 코드는 팝업이라 여기고 opener(목록 화면)·close 를 씀 → 화면 안 창에서도 같게 동작하도록
+        try { window.opener = window.parent; } catch (e) {}
+        try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
+    }
+    var VER = "7.9.1";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -226,10 +235,12 @@
             });
         }
         function showTap() {
-            var t = ''; try { t = localStorage.getItem('EAP_TAP_FIRST'); } catch (e) {}
-            $('tapst').textContent = t === '1' ? '이 폰은 [▶ 등록 창 열기]를 한 번씩 눌러서 엶' : '먼저 저절로 열어 보고, 막히면 [▶ 등록 창 열기]';
+            var t = '', f = ''; try { t = localStorage.getItem('EAP_TAP_FIRST'); f = localStorage.getItem('EAP_FRAME_OFF'); } catch (e) {}
+            $('tapst').textContent = f !== '1' ? '이 화면 안에서 열림 (새 탭·팝업 없음)'
+                : t === '1' ? '이 폰은 화면 안 창이 안 돼서 [▶ 등록 창 열기]를 한 번씩 눌러서 엶' : '이 폰은 화면 안 창이 안 돼서 팝업으로 엶 (막히면 [▶ 등록 창 열기])';
         }
-        $('tapreset').onclick = function () { try { localStorage.removeItem('EAP_TAP_FIRST'); } catch (e) {} showTap(); };   // 브라우저에서 팝업을 허용한 뒤
+        $('tapreset').textContent = '화면 안 창 다시 시도';
+        $('tapreset').onclick = function () { try { localStorage.removeItem('EAP_TAP_FIRST'); localStorage.removeItem('EAP_FRAME_OFF'); } catch (e) {} showTap(); };
         $('notif').onclick = function () {   // 브라우저 알림 허용 (사파리 탭·안드로이드 크롬 계열은 안 될 수 있음)
             var m = $('msg');
             try {
@@ -344,8 +355,8 @@
         banner('자체점검 등록 화면으로 가는 중...');
         if (link) link.click(); else location.href = '/mng/MainPage.do';
     }
-    var intent = readHash();
-    if (intent) intentSet(intent); else intent = intentGet();
+    var intent = IN_FRAME ? null : readHash();
+    if (intent) intentSet(intent); else if (!IN_FRAME) intent = intentGet();
     if (intent && LIST_PAGE && !intent.p) {   // 등록관리 화면 → content.js 가 대기 목록을 받은 뒤 처리 (한 번만)
         window.__EAP_INTENT__ = { m: intent.m, d: intent.d, at: intent.at };
         intentSet(null);
@@ -371,11 +382,69 @@
     }
 
     if (!REG_PAGE) return;   // 등록관리·등록 창이 아니면 대기 창(content.js)은 안 띄움
+    if (LIST_PAGE && !IN_FRAME) setupFrame();
+
+    // ============================================================
+    // 등록 창을 새 탭(팝업) 대신 이 화면 안 창(iframe)으로 — 폰 브라우저는 사람이 누르지 않은 순간의 팝업을 막고,
+    //   새 탭으로 가면 목록 화면이 뒤로 가서 멈추기 쉬움. 국가승강기정보센터는 같은 사이트 안 창을 허용함(X-Frame-Options SAMEORIGIN)
+    //   · 사이트가 window.open(주소, 이름) 으로 열든, 이름만 연 뒤 form 을 그 이름으로 보내든 같은 이름의 안 창이 받음
+    //   · 안 창에서 이 기능이 안 돌면(그런 유저스크립트 앱) 이 폰은 예전 팝업 방식으로 바꿈 (EAP_FRAME_OFF)
+    // ============================================================
+    function setupFrame() {
+        var frameOff = function () { try { return localStorage.getItem('EAP_FRAME_OFF') === '1'; } catch (e) { return true; } };
+        window.__EAP_FRAME__ = 1;
+        var _open = window.open;
+        var host = null, ifr = null;
+        window.__eapCloseFrame = function () {
+            if (!host) return;
+            // 안 창을 없애기 전에 '창 닫힘'을 알림 (등록 창 쪽이 등록 안 됨/됨을 목록에 알리는 신호)
+            try { var w = ifr && ifr.contentWindow; if (w) w.dispatchEvent(new Event('pagehide')); } catch (e) {}
+            host.remove(); host = null; ifr = null;
+            try { document.documentElement.style.overflow = ''; } catch (e) {}
+        };
+        window.open = function (url, name) {
+            if (frameOff()) return _open.apply(window, arguments);
+            var u = url == null ? '' : String(url);
+            if (!host) {
+                host = document.createElement('div');
+                host.setAttribute('data-eap-frame', '1');
+                host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#fff;display:flex;flex-direction:column';
+                var bar = document.createElement('div');
+                bar.style.cssText = 'flex:0 0 auto;order:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#1d4ed8;color:#fff;font:600 15px/1.3 -apple-system,"Malgun Gothic",sans-serif';
+                var tt = document.createElement('span'); tt.textContent = '자체점검 등록 창';
+                var cb = document.createElement('button'); cb.type = 'button'; cb.textContent = '닫기';
+                cb.style.cssText = 'font:600 14px/1 sans-serif;border:0;border-radius:10px;padding:9px 14px;background:rgba(255,255,255,.2);color:#fff';
+                cb.onclick = function () { window.__eapCloseFrame(); };
+                bar.appendChild(tt); bar.appendChild(cb); host.appendChild(bar);
+                (document.body || document.documentElement).appendChild(host);
+                try { document.documentElement.style.overflow = 'hidden'; } catch (e) {}
+            }
+            if (ifr) ifr.remove();
+            ifr = document.createElement('iframe');
+            ifr.name = name ? String(name) : 'eapFrame';   // 이름은 붙이기 전에 (사이트가 form 을 이 이름으로 보냄)
+            ifr.style.cssText = 'flex:1 1 auto;order:1;width:100%;border:0;background:#fff';
+            window.__eapFrameAlive = 0;
+            var me = ifr;
+            ifr.addEventListener('load', function () {
+                var p = ''; try { p = me.contentWindow.location.pathname; } catch (e) {}
+                if (!/selfCheckConfirm\.do$/.test(p)) return;
+                setTimeout(function () {
+                    if (window.__eapFrameAlive || me !== ifr) return;
+                    try { localStorage.setItem('EAP_FRAME_OFF', '1'); } catch (e) {}
+                    logErr('등록 창', '화면 안 창에서 등록 기능이 안 돌아서 이 폰은 팝업 방식으로 바꿨어요');
+                    window.__eapCloseFrame();
+                }, 1500);
+            });
+            host.insertBefore(ifr, host.firstChild);   // 닫기 줄은 아래 (위쪽은 진행 알림 띠가 덮음 · 폰은 아래가 누르기 쉬움)
+            if (u && u !== 'about:blank') ifr.src = u;
+            return ifr.contentWindow;
+        };
+    }
     if (!mark()) { var mo = new MutationObserver(function () { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.1) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
@@ -518,11 +587,15 @@ window.__EAP_CONTENT__ = 1;
     const K_MODE = 'EAP_MODE';         // [v5] 'manual' | 'auto' (이 PC에 기억)
     const K_RUN = 'EAP_RUN';           // [v5] 지금 진행 중인 대기열 (이 탭에만, 페이지가 새로 열려도 이어짐)
     const K_OPEN = 'EAP_PANEL_OPEN';   // [v5] 대기 창 펼침/접힘
-    const K_DONE = 'EAP_DONE_PENDING'; // [v5] 시트 J열 체크를 아직 못 보낸 것 (이 탭, 다음에 다시 보냄)
+    const K_DONE = 'EAP_DONE_PENDING'; // [v5] 시트 J열 체크를 아직 못 보낸 것 — 이 브라우저(localStorage)에 남겨 탭을 닫아도 다음에 다시 보냄
+    const K_JUST = 'EAP_JUST_DONE';    // 등록은 끝났는데 시트 대기 목록에 아직 보이는 건 (시트가 목록에서 뺄 때까지 체크·시작 막음)
 
     const currUrl = window.location.href;
     // [v7.8] 폰 유저스크립트판이면 1 (유저스크립트가 먼저 넣어 줌) — 팝업이 안 열렸다고 보는 시간을 짧게
     const PHONE = !!window.__EAP_PHONE__;
+    // 폰: 등록 창을 새 탭(팝업) 대신 이 화면 안 창(iframe)으로 엶 — 유저스크립트(shim)가 켜 줌. 화면 안 창이 안 되는 폰이면 꺼지고 예전 팝업 방식
+    const frameOn = () => PHONE && !!window.__EAP_FRAME__ && (() => { try { return localStorage.getItem('EAP_FRAME_OFF') !== '1'; } catch (e) { return false; } })();
+    const logErr = (area, msg) => { try { window.__eapLog && window.__eapLog(area, msg); } catch (e) {} };
     // [v7.8] 등록 창(팝업)이 막혔는지: 브라우저가 막으면 window.open 이 null 을 돌려줌 → 그 시각을 남김
     let popupBlockedAt = 0;
     try {
@@ -576,6 +649,7 @@ window.__EAP_CONTENT__ = 1;
     async function sheetCall(op, params) {
         if (!(await bridgeReady())) {
             Object.assign(LINK, { state: 'fail', msg: '확장의 연결 부분(bridge.js)이 안 떠요 — 확장 폴더 파일을 다시 확인해 주세요' });
+            logErr('시트:' + op, '연결 부분이 안 떠서 시트를 못 불렀어요');   // 조용히 사라지지 않게 남김
             return null;
         }
         const id = 'q' + Date.now() + '_' + (++reqSeq);
@@ -593,8 +667,12 @@ window.__EAP_CONTENT__ = 1;
             window.dispatchEvent(new CustomEvent('eap-api-req', { detail: JSON.stringify({ id: id, op: op, params: params || {} }) }));
         });
         // [v6.1] 연결 코드가 없으면 background 가 시트를 부르지 않고 NOCODE 로 답함
-        if (res && res.code === 'NOCODE') { Object.assign(LINK, { state: 'nocode', msg: '' }); return null; }
-        if (!res || !res.ok) { Object.assign(LINK, { state: 'fail', msg: (res && res.error) || '시트에 연결하지 못했어요' }); return null; }
+        if (res && res.code === 'NOCODE') { Object.assign(LINK, { state: 'nocode', msg: '' }); if (op !== 'task') logErr('시트:' + op, '연결 코드가 없어요'); return null; }
+        if (!res || !res.ok) {
+            Object.assign(LINK, { state: 'fail', msg: (res && res.error) || '시트에 연결하지 못했어요' });
+            if (res && /40초/.test(res.error || '')) logErr('시트:' + op, res.error);   // 다른 실패는 연결 부분이 이미 남김
+            return null;
+        }
         const d = res.data;
         if (d && d.ok === false && d.code === 'KEY') Object.assign(LINK, { state: 'fail', msg: d.message || '연결 코드가 맞지 않아요' });
         else if (LINK.state === 'fail' || LINK.state === 'nocode') Object.assign(LINK, { state: 'wait', msg: '' });   // 다시 되면 안내 지움 ([v6.1] 코드를 넣은 뒤도)
@@ -785,7 +863,14 @@ window.__EAP_CONTENT__ = 1;
         // 대기 목록은 그 다음에 (예전 doGet 이면 이 요청이 J열 작업을 지워버리므로 꼭 순서대로)
         ui.loadQueue();
         cfgDone.then(() => ui.render());
+        // 예전 판은 못 보낸 J열 체크를 이 탭(sessionStorage)에만 남겼음 → 이 브라우저 저장소로 옮김
+        { const old = SS.get(K_DONE); if (Array.isArray(old) && old.length) { LS.set(K_DONE, (LS.get(K_DONE) || []).concat(old)); } SS.del(K_DONE); }
         flushDone();   // 지난번에 못 보낸 J열 체크가 있으면 보냄
+        // 화면이 다시 보일 때(폰에서 다른 탭·앱에 갔다 옴) 못 보낸 J열 체크가 있으면 바로 다시 보냄
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || flushPromise) return;
+            if ((LS.get(K_DONE) || []).length) flushDone().then(() => { const r = loadRun(); if (!(r && (r.state === 'running' || r.state === 'paused'))) ui.loadQueue(); });
+        });
 
         const run = loadRun();
         if (run && run.state === 'running') (cfgCached ? Promise.resolve() : cfgDone).then(() => runNext());   // [v7.3] 점검자 표(설정)를 받은 뒤에 시작 [v7.8] 받아 둔 게 있으면 바로
@@ -801,20 +886,25 @@ window.__EAP_CONTENT__ = 1;
         function flushDone() {
             if (flushPromise) return flushPromise;
             flushing = true;
-            flushPromise = (async () => {
+            // 보낼 게 없으면 본문이 한 번에 끝나 finally 가 아래 대입보다 먼저 돎 → 끝난 약속이 남아 그 뒤 J열 체크를 영영 안 보냈음
+            //   (폰은 등록 뒤 목록 화면이 새로 안 열려서 실제로 이렇게 됨) → 본문을 한 박자 늦춰 대입이 먼저 되게 하고, 내 것일 때만 지움
+            const me = (async () => {
+                await Promise.resolve();
                 try {
                     const tried = new Set();   // [v7.0] 보내는 사이에 새로 쌓인 건도 이어서 보냄 (한 번 보낸 건 다시 안 보냄)
                     let p;
-                    while ((p = (SS.get(K_DONE) || []).find(x => !tried.has(x.conn + '|' + x.row + '|' + x.id)))) {
+                    while ((p = (LS.get(K_DONE) || []).find(x => !tried.has(x.conn + '|' + x.row + '|' + x.id)))) {
                         tried.add(p.conn + '|' + p.row + '|' + p.id);
                         const res = await sheetCall('done', { row: p.row, id: p.id, conn: p.conn || '' });   // [v6] [v6.6] 그 건의 시트로
                         // [v6] 연결 코드 문제로 거절된 건 지우지 않고 남겨 둠 (코드를 고치면 다음에 다시 보냄)
-                        if (res && res.code !== 'KEY') SS.set(K_DONE, (SS.get(K_DONE) || []).filter(x => !(x.id === p.id && x.row === p.row)));
-                        if (res && res.ok === false && res.message) console.log('[Elevator Auto Pro] J열 체크 안 함: ' + res.message);
+                        if (res && res.code !== 'KEY') LS.set(K_DONE, (LS.get(K_DONE) || []).filter(x => !(x.id === p.id && x.row === p.row)));
+                        if (!res) logErr('J열 체크', `${p.id} 시트에 못 보냄 — 다음에 다시 보내요`);
+                        else if (res.ok === false && res.message) logErr('J열 체크', `${p.id} 시트가 체크 안 함: ${res.message}`);
                     }
-                } finally { flushing = false; flushPromise = null; ui.render(); }   // [v7.0] 다 보냈으면 시작 버튼 다시 켜기
+                } finally { flushing = false; if (flushPromise === me) flushPromise = null; ui.render(); }   // [v7.0] 다 보냈으면 시작 버튼 다시 켜기
             })();
-            return flushPromise;
+            flushPromise = me;
+            return me;
         }
         // [v6] 시트 '설정'에서 점검자 아이디·기본 주/부점검자 받기
         // [v6.1] 연결 코드가 없으면(nocode) 빈 값 그대로 → 대기 창에 [설정] 안내
@@ -909,8 +999,16 @@ window.__EAP_CONTENT__ = 1;
                 ui.render();
                 showNotice(`등록 ${run.done.length}건 끝${run.skipped.length ? ` · 건너뜀 ${run.skipped.length}건` : ''}`, false);
                 attention('대기열 끝', `등록 ${run.done.length}건 끝${run.skipped.length ? ` · 건너뜀 ${run.skipped.length}건` : ''}`);   // [v7.8]
-                await flushDone();     // [v7.0] J열 체크를 다 보낸 "뒤에" 대기 목록을 받음 (순서가 바뀌면 방금 등록한 현장이 목록에 다시 나옴)
-                ui.loadQueue();
+                // J열 체크를 다 보낸 "뒤에" 대기 목록을 받고, 등록한 건이 아직 남아 있으면 다시 보내고 전산 자료로 확인
+                const left = await ui.resyncJust();
+                const r2 = loadRun();
+                if (r2 && r2.id === run.id) {
+                    const nDone = r2.done.length, nLeft = left.filter(j => r2.done.indexOf(j.id) !== -1).length;
+                    r2.sync = { n: nDone, left: nLeft };
+                    saveRun(r2);
+                    if (nDone) logErr('대기열 끝', `등록 ${nDone}건 · 시트 반영 ${nDone - nLeft}/${nDone}`);
+                }
+                ui.render();
                 return;
             }
             const it = run.items[run.idx];
@@ -1013,7 +1111,7 @@ window.__EAP_CONTENT__ = 1;
                         saveRun(run);
                         ui.render();
                         // 시트 J열 체크: 먼저 "보낼 것"에 적어두고 보냄 → 중간에 페이지가 새로고침돼도 다음에 다시 보냄
-                        if (it.row) { const pend = SS.get(K_DONE) || []; pend.push({ row: it.row, id: it.id, conn: it.conn || '' }); SS.set(K_DONE, pend); }
+                        if (it.row) { const pend = LS.get(K_DONE) || []; pend.push({ row: it.row, id: it.id, conn: it.conn || '' }); LS.set(K_DONE, pend); }
                         flushDone();
                         await sleep(1500);   // 사이트가 목록을 새로고침하는 시간
                         return runNext();
@@ -1034,8 +1132,9 @@ window.__EAP_CONTENT__ = 1;
                 }
                 // 등록 창이 열리면 작업(K_TASK)을 가져가서 지움 → 15초 지나도 그대로면 창이 안 열린 것 (팝업 차단 등)
                 // [v7.8] 폰은 6초 — 단, 등록 창이 열려서 이 탭이 가려졌으면(느린 인터넷에서 창이 늦게 뜨는 중) 기다림 (잘못 '탭 필요'로 바뀌지 않게)
-                if (Date.now() - run.openedAt > (PHONE ? 6000 : 15000) && LS.getRaw(K_TASK) !== null &&
-                    !(PHONE && (hiddenAt >= run.openedAt || document.visibilityState === 'hidden'))) {
+                // 화면 안 창(폰)은 이 탭이 가려지지 않으므로 PC 처럼 넉넉히 (느린 인터넷에서 창 페이지가 늦게 뜸)
+                if (Date.now() - run.openedAt > (PHONE && !frameOn() ? 6000 : frameOn() ? 25000 : 15000) && LS.getRaw(K_TASK) !== null &&
+                    !(PHONE && !frameOn() && (hiddenAt >= run.openedAt || document.visibilityState === 'hidden'))) {
                     LS.del(K_TASK);
                     tapPause(PHONE ? '' : "주소창 오른쪽 '팝업 차단' 표시가 있으면 이 사이트 팝업 허용");   // [v7.8] 멈춤 대신 [등록 창 열기]
                     return;
@@ -1138,7 +1237,7 @@ window.__EAP_CONTENT__ = 1;
         }
         // [v7.8] [점검하기] 누르기 → 브라우저가 팝업을 막았으면 'blocked'
         function clickOpen(hit) {
-            if (PHONE && !tapping && LS.getRaw('EAP_TAP_FIRST') === '1') return 'blocked';   // [v7.8] 이 폰은 탭이 필요 → 헛클릭 없이 바로 버튼
+            if (PHONE && !tapping && !frameOn() && LS.getRaw('EAP_TAP_FIRST') === '1') return 'blocked';   // [v7.8] 이 폰은 탭이 필요 → 헛클릭 없이 바로 버튼 (화면 안 창이면 팝업이 아니라 해당 없음)
             popupBlockedAt = 0;
             hit.btn.click();
             return popupBlockedAt ? 'blocked' : 'opened';
@@ -1176,7 +1275,7 @@ window.__EAP_CONTENT__ = 1;
                 tapPause('그래도 막히면 브라우저 설정에서 이 사이트 팝업 허용');
                 return;
             }
-            if (PHONE) LS.set('EAP_TAP_FIRST', '1');   // [v7.8] 다음 건부터는 검색 뒤 바로 버튼 (팝업 허용으로 바꾸면 설정에서 [팝업 자동 시도])
+            if (PHONE && !frameOn()) LS.set('EAP_TAP_FIRST', '1');   // [v7.8] 다음 건부터는 검색 뒤 바로 버튼 (팝업 허용으로 바꾸면 설정에서 [팝업 자동 시도])
             calm();
             ui.render();
             showNotice(`${r.idx + 1}/${r.items.length} ${it.site}${it.unit ? ' ' + it.unit : ''} 등록 창 열림 · ${t.mode === 'auto' ? '자동 등록 중' : '확인 후 [점검등록]을 눌러 주세요'}`, false);
@@ -1251,9 +1350,18 @@ window.__EAP_CONTENT__ = 1;
             let loading = false;
             const unchecked = new Set(); // 사용자가 체크 해제한 승강기번호
             let open = LS.getRaw(K_OPEN) !== 'false';
-            // [v7.0] 방금 등록한 건 — 이 페이지 안에서만(메모리) 2분 동안 대기 목록에서 숨김. 저장하지 않으므로 창을 닫았다 열면 서버 목록 그대로 (등록 안 된 건이 막히지 않음)
-            const justDone = new Map();   // ukey → { it, at }
-            const HIDE_MS = 2 * 60000;
+            // 등록한 건 — 시트 대기 목록이 그 건을 뺄 때까지(최대 하루) 이 브라우저에 기억 → 체크·시작에서 빼고 '시트 반영 대기'로 보여 줌
+            //   (예전엔 이 페이지 메모리에 2분만 → 폰에서 여러 건을 하면 앞 건들이 다시 '등록 대기'로 보였음)
+            const JUST_MS = 24 * 3600000;
+            const jkey = it => (it.conn || '') + '|' + it.id;
+            const justAll = () => {
+                const o = LS.get(K_JUST), out = {};
+                if (o && typeof o === 'object') Object.keys(o).forEach(k => { if (o[k] && Date.now() - o[k].at < JUST_MS) out[k] = o[k]; });
+                return out;
+            };
+            const justListed = () => Object.keys(justAll()).filter(k => Array.isArray(queue) && queue.some(q => jkey(q) === k)).map(k => justAll()[k]);
+            let resyncing = false;       // 시트에 다시 반영하는 중
+            let syncNote = '';           // 마지막 시트 반영 결과 한 줄
             let retryTimer = null;
             let starting = false;
             let stale = 0;               // [v7.2] 지난번에 받아 둔 목록을 보여 주는 중이면 그 시각 (최신으로 받으면 0) — 이때는 시작·체크 막음
@@ -1268,12 +1376,47 @@ window.__EAP_CONTENT__ = 1;
                 if (!login || !CFG[it.conn]) return false;
                 return !nameOfId(CFG[it.conn].ids, login);
             };
-            const hidden = it => { const j = justDone.get((it.conn || '') + '|' + it.id); return !!j && Date.now() - j.at < HIDE_MS; };
+            const hidden = it => !!justAll()[jkey(it)];
             // 시트에 반영 중 / 목록 받는 중. (못 보낸 J열 체크가 남아 있어도 막지 않음 — 연결 문제로 계속 남을 수 있어 버튼이 영영 안 풀리면 안 됨)
-            const syncing = () => loading || flushing || !!stale || queue === null;   // [v7.2] 처음 받기 전에도 시작 막음
+            const syncing = () => loading || flushing || resyncing || !!stale || queue === null;   // [v7.2] 처음 받기 전에도 시작 막음
             function markDone(it) {
-                justDone.set((it.conn || '') + '|' + it.id, { it: it, at: Date.now() });
+                const o = justAll();
+                o[jkey(it)] = { id: it.id, row: it.row || null, conn: it.conn || '', site: it.site || '', unit: it.unit || '', at: Date.now() };
+                LS.set(K_JUST, o);
                 render();
+            }
+            // 등록했는데 시트 대기 목록에 아직 남은 건 → J열 체크를 다시 보내고, 그래도 남으면 전산 자료로 등록 확인(verify — 등록됐으면 시트가 J열 체크)
+            //   방금 등록한 건은 공공데이터에 늦게 올라와 verify 로는 아직 안 보일 수 있음 → 남은 건 안내 + [시트에 다시 반영]
+            async function resyncJust() {
+                if (resyncing) return justListed();
+                resyncing = true; syncNote = ''; render();
+                let left = [];
+                try {
+                    await flushDone();
+                    await loadQueue();
+                    left = justListed();
+                    for (const j of left) {
+                        if (!j.row) continue;
+                        const r = await sheetCall('done', { row: j.row, id: j.id, conn: j.conn });
+                        if (!r) logErr('J열 체크', `${j.id} 다시 보내기 실패 (시트 연결)`);
+                        else if (r.ok === false) logErr('J열 체크', `${j.id} 시트가 체크 안 함: ${r.message || ''}`);
+                    }
+                    if (left.length) { await loadQueue(); left = justListed(); }
+                    for (const j of left) { if (j.row) await sheetCall('verify', { row: j.row, id: j.id, conn: j.conn }); }
+                    if (left.length) { await loadQueue(); left = justListed(); }
+                    if (left.length) {
+                        syncNote = `⚠ 등록은 됐는데 시트에 아직 반영 안 된 ${left.length}건 — [시트에 다시 반영]을 눌러 주세요 (계속 안 되면 시트의 자동 등록 확인 때 반영돼요)`;
+                        logErr('J열 체크', `시트 대기 목록에 남은 ${left.length}건: ${left.map(j => j.id).join(', ')}`);
+                    }
+                } finally {
+                    resyncing = false;
+                    try {   // 지난 진행 줄의 '시트 반영 n/n' 도 새로
+                        const r = loadRun();
+                        if (r && r.state === 'done' && r.sync) { r.sync.left = left.filter(j => r.done.indexOf(j.id) !== -1).length; saveRun(r); }
+                    } catch (e) {}
+                    render();
+                }
+                return left;
             }
 
             async function loadQueue(again) {
@@ -1285,12 +1428,13 @@ window.__EAP_CONTENT__ = 1;
                 // [v6.6] 시트마다 대기 목록 → 항목에 시트 id·이름을 붙여 합침 (날짜·시각 순)
                 if (flushPromise) await flushPromise;   // [v7.0] J열 체크를 보내는 중이면 끝난 뒤에 받음
                 const all = []; let anyOk = false; checkedAt = '';
+                const okConns = new Set();   // 대기 목록을 받은 시트 (그 시트 목록에서 빠진 '등록함' 건은 반영 끝으로 봄)
                 try {   // [v7.0] 중간에 오류가 나도 '불러오는 중'이 영영 남지 않게
                     // [v7.2] 시트가 여러 개여도 동시에 물어봄 (차례로 물으면 시트 수만큼 느려짐). 대기 목록 읽기는 시트를 바꾸지 않아 순서가 상관없음
                     const results = await Promise.all(CONNS.map(c => sheetCall('queue', { conn: c.id }).then(res => ({ c: c, res: res }), () => ({ c: c, res: null }))));
                     results.forEach(({ c, res }) => {
                         if (res && Array.isArray(res.items)) {
-                            anyOk = true;
+                            anyOk = true; okConns.add(c.id);
                             if (res.checkedAt && (!checkedAt || res.checkedAt < checkedAt)) checkedAt = res.checkedAt;
                             res.items.forEach(it => all.push(Object.assign({}, it, { conn: c.id, sheet: (CFG[c.id] && CFG[c.id].sheet) || c.s || '' })));
                         }
@@ -1301,6 +1445,11 @@ window.__EAP_CONTENT__ = 1;
                 queue = anyOk ? all : false;
                 stale = 0;   // [v7.2] 이제 최신 (못 받았으면 queue=false 라 지난번 목록은 안 보임)
                 if (anyOk) LS.set('EAP_QCACHE', { at: Date.now(), checkedAt: checkedAt, items: all });
+                {   // 시트 목록에서 빠진 '등록함' 건 = 시트 반영 끝 → 기억에서 지움
+                    const o = justAll(); let ch = false;
+                    Object.keys(o).forEach(k => { if (okConns.has(o[k].conn) && !all.some(q => jkey(q) === k)) { delete o[k]; ch = true; } });
+                    if (ch || LS.getRaw(K_JUST) !== JSON.stringify(o)) LS.set(K_JUST, o);
+                }
                 render();
                 try { tryIntent(); } catch (e) { console.log('[Elevator Auto Pro] 웹앱 요청 오류: ' + (e && e.message)); }   // [v7.9]
                 // [v7.0] 방금 등록한 건이 서버 목록에 아직 있으면(시트 반영이 늦음) 4초 뒤 한 번 더 받음 (최대 3번)
@@ -1481,7 +1630,7 @@ window.__EAP_CONTENT__ = 1;
                     info.appendChild(el('span', 'sp', stale ? `지난번 목록 (${new Date(stale).getMonth() + 1}/${new Date(stale).getDate()} ${String(new Date(stale).getHours()).padStart(2, '0')}:${String(new Date(stale).getMinutes()).padStart(2, '0')}) · 최신으로 확인하는 중...`
                         : loading || queue === null ? '대기 목록 불러오는 중...'
                         : queue === false ? '대기 목록을 못 받았어요'
-                        : `등록 대기 ${queue ? queue.filter(it => !otherTeam(it)).length : 0}건${checkedAt ? ` · 전산 확인 ${md(checkedAt)} ${checkedAt.substring(11, 16)}` : ''}`));
+                        : `등록 대기 ${queue ? queue.filter(it => !otherTeam(it) && !hidden(it)).length : 0}건${checkedAt ? ` · 전산 확인 ${md(checkedAt)} ${checkedAt.substring(11, 16)}` : ''}`));
                     const reload = el('button', 'link', '새로고침');
                     reload.onclick = () => loadQueue(true);   // [v6.1] 설정을 못 받은 상태면 설정도 다시
                     info.appendChild(reload);
@@ -1492,8 +1641,19 @@ window.__EAP_CONTENT__ = 1;
                     }
                     const sy = syncing();   // [v7.0] 시트에 반영 중이거나 목록을 받는 중이면 체크칸·시작 버튼을 막음
                     const vis = queue ? queue.filter(it => !hidden(it) && !otherTeam(it)) : queue;   // [v7.0] 방금 등록한 건은 뺀 목록
-                    const nJust = Array.from(justDone.values()).filter(j => Date.now() - j.at < HIDE_MS).length;
-                    if (nJust) body.appendChild(el('div', 'note', `✓ 방금 등록 ${nJust}건 — 시트에 반영하는 중이라 목록에서 뺐어요`));
+                    {   // 등록은 끝났는데 시트 대기 목록에 아직 남은 건 — 체크칸 없이 따로 보여 줌
+                        const jl = justListed();
+                        if (jl.length) {
+                            const jb = el('div', 'row');
+                            jb.appendChild(el('span', 'sp', `✓ 등록함 · 시트 반영 대기 ${jl.length}건: ${jl.map(j => j.site + (j.unit ? ' ' + j.unit : '')).join(', ')}`));
+                            const rb = el('button', 'link', resyncing ? '반영하는 중…' : '시트에 다시 반영');
+                            rb.disabled = resyncing;
+                            rb.onclick = () => { resyncJust(); };
+                            jb.appendChild(rb);
+                            body.appendChild(jb);
+                        }
+                        if (syncNote && jl.length) body.appendChild(el('div', 'warn', syncNote));
+                    }
                     const nOther = queue ? queue.filter(otherTeam).length : 0;   // [v7.4]
                     if (nOther) body.appendChild(el('div', 'note', `다른 조 건 ${nOther}개는 목록에서 뺐어요 (지금 로그인한 계정의 조만 보여요)`));
                     if (vis && vis.length) {
@@ -1561,13 +1721,14 @@ window.__EAP_CONTENT__ = 1;
                         body.appendChild(lb2);
                         if (lastOpen) body.appendChild(el('div', 'names', run.items.map(x => (run.done.indexOf(x.id) !== -1 ? '✓ ' : run.skipped.indexOf(x.id) !== -1 ? '↷ ' : '· ') + label(x)).join('\n')));
                     }
-                    if (run && run.state === 'done') body.appendChild(el('div', 'note', `지난 진행: 완료 ${run.done.length}건${run.skipped.length ? ` · 건너뜀 ${run.skipped.length}건` : ''}`));
+                    if (run && run.state === 'done') body.appendChild(el('div', 'note', `지난 진행: 완료 ${run.done.length}건${run.skipped.length ? ` · 건너뜀 ${run.skipped.length}건` : ''}` +
+                        (run.sync ? (run.sync.left ? ` · 시트 반영 ${run.sync.n - run.sync.left}/${run.sync.n}` : ` · 시트 반영 ${run.sync.n}/${run.sync.n} ✓`) : '')));
                 }
                 box.appendChild(body);
                 wrap.appendChild(box);
             }
 
-            return { render: render, loadQueue: loadQueue, markDone: markDone };
+            return { render: render, loadQueue: loadQueue, markDone: markDone, resyncJust: resyncJust };
         }
     }
 
