@@ -747,7 +747,34 @@
     .cal-def-u { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 0.8125rem; font-weight: 700; margin-top: 6px; }
     .cal-def-u:first-child { margin-top: 2px; }
     .cal-cell { position: relative; }
-    .cal-cell.df::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #ea580c; }
+    /* 달력 칸 속 짧은 일정 (검사 파랑 · 부적합 주황 · 현장시정 청록 · 사람이 넣은 일정 보라) */
+    .cal-cell.big { min-height: 66px; align-items: stretch; padding: 3px 1px 2px; gap: 2px; }
+    .cal-cell.big .d { text-align: center; }
+    .cal-ev { display: block; font-size: 10px; font-weight: 700; line-height: 15px; height: 15px; padding: 0 2px; border-radius: 4px;
+              white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: left; }
+    .cal-ev.t-insp { background: #dbeafe; color: #1d4ed8; }
+    .cal-ev.t-def  { background: #ffedd5; color: #c2410c; }
+    .cal-ev.t-fix  { background: #ccfbf1; color: #0f766e; }
+    .cal-ev.t-ev   { background: #ede9fe; color: #6d28d9; }
+    .cal-cell.past .cal-ev { opacity: .55; }
+    .cal-ev-more { font-size: 10px; line-height: 12px; color: var(--muted); text-align: center; font-weight: 700; }
+    .cal-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+    .cal-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
+    .cal-add { display: block; width: 100%; margin: 8px 0 2px; padding: 12px; border: 1px dashed #a5b4fc; border-radius: 12px; background: #f5f3ff;
+               color: #5b21b6; font-size: 0.9375rem; font-weight: 800; font-family: inherit; }
+    .cal-time.ev { color: #6d28d9; }
+    .cal-time.def, .cal-time.fix { font-size: 0.75rem; white-space: nowrap; letter-spacing: -0.02em; }
+    .cal-time.def { color: #c2410c; }
+    .cal-time.fix { color: #0f766e; }
+    .cal-ev-card { border-left: 4px solid #8b5cf6; }
+    .cal-ev-card.edit { cursor: pointer; }
+    .cal-memo { font-size: 0.8125rem; color: #374151; margin-top: 4px; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+    .cal-me-badge { background: #f3f4f6; color: #4b5563; }
+    .cal-vis { display: flex; gap: 6px; }
+    .cal-vis button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 0.9375rem; font-family: inherit; color: var(--text); }
+    .cal-vis button.on { border-color: #7c3aed; background: #f5f3ff; color: #5b21b6; font-weight: 800; }
+    .sheet-actions .danger { color: #b91c1c; border-color: #fecaca; }
+    .sheet-actions .danger.armed { background: #dc2626; color: #fff; border-color: #dc2626; }
 
     /* [v6.2] 보관한 정보를 보여 주는 동안 맨 위 안내 */
     .cache-note { font-size: 0.75rem; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 4px 8px; margin: 0 0 8px; }
@@ -870,7 +897,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.0] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -920,7 +947,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.0' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.1' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -3851,6 +3878,10 @@ function __startApp() {
 
     if (calView === 'none') { renderCalNone(list, b); return; }
     list.appendChild(renderCalMonth(b));
+    const ad = calAddDate();
+    const addBtn = el('button', 'cal-add', Number(ad.slice(5, 7)) + '월 ' + Number(ad.slice(8)) + '일에 일정 추가 +');
+    addBtn.onclick = () => openCalEventSheet(null, ad);
+    list.appendChild(addBtn);
     renderCalAgenda(list, b);
     if (b.odd.length) renderCalOdd(list, b.odd);
   }
@@ -3889,11 +3920,7 @@ function __startApp() {
     }
     box.appendChild(head);
 
-    const count = {}, hasDef = {};
-    b.cards.forEach(c => {
-      count[c.date] = (count[c.date] || 0) + 1;
-      if (c.units.some(u => u.defect)) hasDef[c.date] = true;   // [v6.4] 지적 있는 검사가 낀 날 = 주황 점
-    });
+    const byDay = calDayChips(b);
     const grid = el('div', 'cal-grid');
     WEEKDAYS.forEach((w, i) => grid.appendChild(el('div', 'cal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''), w)));
     const firstWd = new Date(y, m - 1, 1).getDay();
@@ -3902,27 +3929,86 @@ function __startApp() {
     for (let d = 1; d <= days; d++) {
       const ds = y + '-' + pad2(m) + '-' + pad2(d);
       const wd = (firstWd + d - 1) % 7;
-      const n = count[ds] || 0;
-      const cell = el('button', 'cal-cell' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') +
-        (ds < cal.today ? ' past' : '') + (ds === cal.today ? ' today' : '') + (n ? ' has' : '') + (ds === calDay ? ' sel' : '') +
-        (hasDef[ds] ? ' df' : ''));   // [v6.4]
+      const chips = byDay[ds] || [];
+      const cell = el('button', 'cal-cell big' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') +
+        (ds < cal.today ? ' past' : '') + (ds === cal.today ? ' today' : '') + (chips.length ? ' has' : '') + (ds === calDay ? ' sel' : ''));
       cell.dataset.date = ds;
       cell.appendChild(el('span', 'd', String(d)));
-      if (n) cell.appendChild(el('span', 'n', n + '곳'));
-      cell.setAttribute('aria-label', m + '월 ' + d + '일' + (n ? ' 검사 ' + n + '곳' : '') + (hasDef[ds] ? ' (지적 있음)' : ''));
+      chips.slice(0, chips.length > 3 ? 2 : 3).forEach(x => cell.appendChild(el('span', 'cal-ev t-' + x.t, x.label)));
+      if (chips.length > 3) cell.appendChild(el('span', 'cal-ev-more', '+' + (chips.length - 2)));
+      cell.setAttribute('aria-label', m + '월 ' + d + '일' + (chips.length ? ' ' + chips.map(x => CAL_T_LABEL[x.t] + ' ' + x.label).join(', ') : ''));
       cell.onclick = () => { calDay = calDay === ds ? '' : ds; renderCal(); };
       grid.appendChild(cell);
     }
     box.appendChild(grid);
+    const lg = el('div', 'cal-legend');
+    [['insp', '#3b82f6'], ['def', '#f97316'], ['fix', '#14b8a6'], ['ev', '#8b5cf6']].forEach(([t, color]) => {
+      const sp = el('span', '');
+      const dot = el('i', '');
+      dot.style.background = color;
+      sp.appendChild(dot);
+      sp.appendChild(document.createTextNode(CAL_T_LABEL[t]));
+      lg.appendChild(sp);
+    });
+    box.appendChild(lg);
     return box;
+  }
+
+  const CAL_T_LABEL = { insp: '검사', def: '부적합', fix: '현장시정', ev: '일정' };
+
+  // 날짜 → 달력 칸에 넣을 짧은 글 [{ t, label }] (사람이 넣은 일정 → 검사 → 부적합·현장시정 순)
+  function calDayChips(b) {
+    const out = {};
+    const add = (ds, t, label) => { (out[ds] = out[ds] || []).push({ t: t, label: label }); };
+    (cal.events || []).forEach(e => add(e.date, 'ev', e.title));
+    b.cards.forEach(c => add(c.date, 'insp', calShortName(c.name)));
+    calDefGroups().forEach(g => add(g.date, g.kind, calShortName(g.site)));
+    return out;
+  }
+  // 칸이 좁아서 현장명 앞뒤 군더더기를 뗌 ('(주)' · 띄어쓰기)
+  function calShortName(n) {
+    return String(n || '').replace(/\(주\)|주식회사|\s+/g, '') || '(이름 없음)';
+  }
+
+  // 부적합·현장시정 → 같은 현장·같은 날·같은 종류끼리 카드 하나
+  function calDefGroups() {
+    const out = [], by = {};
+    (cal.defs || []).forEach(x => {
+      const k = x.parentRow + '|' + x.date + '|' + x.kind;
+      let g = by[k];
+      if (!g) {
+        g = by[k] = { key: k, date: x.date, kind: x.kind, site: x.site, heads: [], units: [], group: false };
+        out.push(g);
+      }
+      if (x.unit) g.group = true;
+      const head = x.head.replace(/^\S+\s*/, '');
+      if (g.heads.indexOf(head) === -1) g.heads.push(head);
+      g.units.push({ name: x.unit || x.site, id: x.id, defect: x.defect, result: '', defItems: x.defItems });
+    });
+    return out;
+  }
+
+  // 일정을 넣을 날: 누른 날 → (이번 달이면) 오늘 → 그 달 1일
+  function calAddDate() {
+    if (calDay) return calDay;
+    return calMonth === cal.today.slice(0, 7) ? cal.today : calMonth + '-01';
   }
 
   // 달력 아래 목록 (그 달 전체 또는 누른 날)
   function renderCalAgenda(list, b) {
-    const cards = b.cards.filter(c => (calDay ? c.date === calDay : c.date.slice(0, 7) === calMonth));
+    const inRange = ds => (calDay ? ds === calDay : ds.slice(0, 7) === calMonth);
+    const cards = b.cards.filter(c => inRange(c.date));
+    const evs = (cal.events || []).filter(e => inRange(e.date));
+    const dgs = calDefGroups().filter(g => inRange(g.date));
+    const parts = [];
+    if (cards.length) parts.push('검사 ' + cards.length + '곳');
+    if (evs.length) parts.push('일정 ' + evs.length);
+    const nd = dgs.filter(g => g.kind === 'def').length, nf = dgs.length - nd;
+    if (nd) parts.push('부적합 ' + nd);
+    if (nf) parts.push('현장시정 ' + nf);
     const head = el('div', 'cal-sec');
-    head.appendChild(el('span', 'cal-sec-t', calDay ? calDayTitle(calDay) + ' 검사 ' + cards.length + '곳'
-                                                    : Number(calMonth.slice(5)) + '월 검사 ' + cards.length + '곳'));
+    head.appendChild(el('span', 'cal-sec-t', calDay ? calDayTitle(calDay) : Number(calMonth.slice(5)) + '월 일정'));
+    if (parts.length) head.appendChild(el('span', 'cal-sec-s', parts.join(' · ')));
     if (calDay) {
       const all = el('button', 'cal-all', Number(calMonth.slice(5)) + '월 전체 보기');
       all.onclick = () => { calDay = ''; renderCal(); };
@@ -3930,20 +4016,133 @@ function __startApp() {
     }
     list.appendChild(head);
 
-    if (!cards.length) {
+    if (!cards.length && !evs.length && !dgs.length) {
       const nextCard = b.cards.find(c => c.date >= cal.today && c.date > (calDay || calMonth + '-31'));
-      list.appendChild(el('div', 'cal-empty', (calDay ? '이날은 검사가 없어요' : '이 달은 검사가 없어요') +
+      list.appendChild(el('div', 'cal-empty', (calDay ? '이날은 일정이 없어요' : '이 달은 일정이 없어요') +
         (nextCard ? ' · 다음 검사 ' + calShort(nextCard.date) + ' ' + nextCard.name : '')));
       return;
     }
-    let lastDate = '';
-    cards.forEach(c => {
-      if (!calDay && c.date !== lastDate) {
-        list.appendChild(el('div', 'cal-date' + (c.date < cal.today ? ' past' : c.date === cal.today ? ' today' : ''),
-                            calDayTitle(c.date) + (c.date < cal.today ? ' (지남)' : '')));
-        lastDate = c.date;
+    const dates = [];
+    cards.concat(evs, dgs).forEach(x => { if (dates.indexOf(x.date) === -1) dates.push(x.date); });
+    dates.sort();
+    dates.forEach(ds => {
+      if (!calDay) {
+        list.appendChild(el('div', 'cal-date' + (ds < cal.today ? ' past' : ds === cal.today ? ' today' : ''),
+                            calDayTitle(ds) + (ds < cal.today ? ' (지남)' : '')));
       }
-      list.appendChild(renderCalCard(c));
+      evs.filter(e => e.date === ds).forEach(e => list.appendChild(renderCalEvCard(e)));
+      cards.filter(c => c.date === ds).forEach(c => list.appendChild(renderCalCard(c)));
+      dgs.filter(g => g.date === ds).forEach(g => list.appendChild(renderCalDefCard(g)));
+    });
+  }
+
+  // 사람이 넣은 일정 카드 (쓴 사람·주인은 누르면 고치기)
+  function renderCalEvCard(e) {
+    const card = el('div', 'cal-card cal-ev-card' + (e.date < cal.today ? ' past' : '') + (e.canEdit ? ' edit' : ''));
+    const row = el('div', 'cal-row');
+    row.appendChild(el('div', 'cal-time ev', e.time || '종일'));
+    const body = el('div', 'cal-body');
+    const l1 = el('div', 'cal-line');
+    l1.appendChild(el('span', 'cal-name', e.title));
+    if (e.vis === 'me') l1.appendChild(el('span', 'badge cal-me-badge', '나만 보기'));
+    body.appendChild(l1);
+    if (e.memo) body.appendChild(el('div', 'cal-memo', e.memo));
+    const meta = el('div', 'cal-meta');
+    meta.appendChild(el('span', '', e.mine ? '내가 넣은 일정' : (e.by || '?') + ' 님 일정'));
+    if (e.canEdit) meta.appendChild(el('span', 'cal-src mw', '눌러서 고치기'));
+    body.appendChild(meta);
+    row.appendChild(body);
+    card.appendChild(row);
+    if (e.canEdit) card.onclick = () => openCalEventSheet(e, e.date);
+    return card;
+  }
+
+  // 부적합·현장시정 카드 (그 검사일에 · 누르면 내역)
+  function renderCalDefCard(g) {
+    const card = el('div', 'cal-card' + (g.date < cal.today ? ' past' : ''));
+    const row = el('div', 'cal-row');
+    row.appendChild(el('div', 'cal-time ' + g.kind, CAL_T_LABEL[g.kind]));
+    const body = el('div', 'cal-body');
+    const l1 = el('div', 'cal-line');
+    l1.appendChild(nameNode('span', 'cal-name', g.site));
+    if (g.group) l1.appendChild(el('span', 'cal-cnt', g.units.length + '대'));
+    body.appendChild(l1);
+    const meta = el('div', 'cal-meta');
+    g.heads.forEach(h => meta.appendChild(el('span', '', h)));
+    if (g.group) meta.appendChild(el('span', '', '호기: ' + g.units.map(u => u.name).join(', ')));
+    body.appendChild(meta);
+    calDefSection(card, body, 'd:' + g.key, g.units, g.group);
+    row.appendChild(body);
+    card.appendChild(row);
+    return card;
+  }
+
+  // 일정 추가·고치기 창 (아래에서 올라옴 · 지우기는 두 번 눌러야)
+  function openCalEventSheet(ev, date) {
+    let vis = ev ? ev.vis : 'team';
+    openV6Sheet(sheet => {
+      sheet.appendChild(el('h2', '', ev ? '일정 고치기' : '일정 추가'));
+      if (ev && !ev.mine) sheet.appendChild(el('div', 'readonly', (ev.by || '?') + ' 님이 넣은 일정이에요'));
+      sheet.appendChild(el('label', '', '날짜'));
+      const fd = el('input'); fd.type = 'date'; fd.value = (ev && ev.date) || date; sheet.appendChild(fd);
+      sheet.appendChild(el('label', '', '시간 (모르면 비워두기)'));
+      const ft = el('input'); ft.type = 'time'; ft.value = (ev && ev.time) || ''; sheet.appendChild(ft);
+      sheet.appendChild(el('label', '', '제목'));
+      const fn = el('input'); fn.maxLength = 40; fn.placeholder = '예: 부품 교체 · 검사 입회 · 회의'; fn.value = (ev && ev.title) || ''; sheet.appendChild(fn);
+      sheet.appendChild(el('label', '', '메모 (안 써도 됨)'));
+      const fm = el('textarea'); fm.maxLength = 300; fm.value = (ev && ev.memo) || ''; fm.style.minHeight = '70px'; sheet.appendChild(fm);
+      sheet.appendChild(el('label', '', '보이는 사람'));
+      const seg = el('div', 'cal-vis');
+      const bt = el('button', '', '팀 모두'), bm = el('button', '', '나만 보기');
+      const paint = () => { bt.classList.toggle('on', vis === 'team'); bm.classList.toggle('on', vis === 'me'); };
+      bt.onclick = () => { vis = 'team'; paint(); };
+      bm.onclick = () => { vis = 'me'; paint(); };
+      if (ev && !ev.mine) bm.disabled = true;
+      seg.appendChild(bt); seg.appendChild(bm); sheet.appendChild(seg); paint();
+
+      const acts = el('div', 'sheet-actions');
+      const busy = on => acts.querySelectorAll('button').forEach(x => { x.disabled = on; });
+      if (ev) {
+        const del = el('button', 'danger', '지우기');
+        let armed = 0;
+        del.onclick = () => {
+          if (!armed) {
+            del.textContent = '한 번 더 누르면 지워요';
+            del.classList.add('armed');
+            armed = setTimeout(() => { armed = 0; del.textContent = '지우기'; del.classList.remove('armed'); }, 3000);
+            return;
+          }
+          clearTimeout(armed);
+          busy(true);
+          callServer('deleteCalEvent', ev.id).then(r => {
+            if (!r || r.ok === false) { busy(false); toast((r && r.message) || '지우지 못했어요'); return; }
+            cal.events = (cal.events || []).filter(x => x.id !== ev.id);
+            closeV6Sheet(); toast('일정을 지웠어요'); renderCal();
+          }).catch(err => { busy(false); toast('지우지 못했어요: ' + err.message); });
+        };
+        acts.appendChild(del);
+      }
+      const no = el('button', '', '취소');
+      no.onclick = closeV6Sheet;
+      const ok = el('button', 'primary', '저장');
+      ok.onclick = () => {
+        const p = { id: ev ? ev.id : '', date: fd.value, time: ft.value, title: fn.value.trim(), memo: fm.value.trim(), vis: vis };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) { toast('날짜를 골라 주세요'); return; }
+        if (!p.title) { toast('제목을 적어 주세요'); fn.focus(); return; }
+        busy(true);
+        callServer('saveCalEvent', p).then(r => {
+          if (!r || r.ok === false) { busy(false); toast((r && r.message) || '저장하지 못했어요'); return; }
+          cal.events = (cal.events || []).filter(x => x.id !== r.event.id).concat([r.event])
+            .sort((a, b2) => (a.date + (a.time || '99:99')).localeCompare(b2.date + (b2.time || '99:99')));
+          calMonth = r.event.date.slice(0, 7);
+          calDay = r.event.date;
+          closeV6Sheet(); toast(ev ? '일정을 고쳤어요' : '일정을 넣었어요'); renderCal();
+        }).catch(err => { busy(false); toast('저장하지 못했어요: ' + err.message); });
+      };
+      acts.appendChild(no);
+      acts.appendChild(ok);
+      sheet.appendChild(acts);
+      if (!ev) setTimeout(() => { try { fn.focus(); } catch (e) {} }, 250);
     });
   }
 
