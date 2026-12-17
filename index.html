@@ -758,6 +758,18 @@
     .cal-ev.t-ev   { background: #ede9fe; color: #6d28d9; }
     .cal-cell.past .cal-ev { opacity: .55; }
     .cal-ev-more { font-size: 10px; line-height: 12px; color: var(--muted); text-align: center; font-weight: 700; }
+    /* 주마다 한 줄: 칸(날짜 버튼)은 줄 전체 높이, 일정 막대는 그 위에 겹쳐 여러 날을 이어서 그림 (막대는 눌림을 칸으로 넘김) */
+    .cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 2px; margin-top: 2px; }
+    .cal-week .cal-cell { grid-row: 1 / -1; min-height: 0; padding-top: 3px; }
+    .cal-week .cal-ev { position: relative; z-index: 1; pointer-events: none; margin: 1px 1px 0; align-self: start; }
+    .cal-week .cal-ev.cont-l { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 3px; }
+    .cal-week .cal-ev.cont-r { margin-right: -1px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .cal-week .cal-ev.past { opacity: .55; }
+    .cal-week .cal-ev-more { position: relative; z-index: 1; pointer-events: none; align-self: start; }
+    .cal-range { display: flex; align-items: center; gap: 6px; }
+    .cal-range input { flex: 1 1 0; min-width: 0; }
+    .sheet label.cal-chk { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 0.9375rem; margin: 10px 0 0; }
+    .sheet label.cal-chk input { width: 20px; height: 20px; flex: 0 0 auto; }
     .cal-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 11px; color: var(--muted); margin: 6px 0 0; }
     .cal-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px; vertical-align: -1px; }
     .cal-add { display: block; width: 100%; margin: 8px 0 2px; padding: 12px; border: 1px dashed #a5b4fc; border-radius: 12px; background: #f5f3ff;
@@ -897,7 +909,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.2] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -947,7 +959,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.1' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.2' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -3374,6 +3386,22 @@ function __startApp() {
   //   · 이 폰에 등록 기능이 없으면(유저스크립트가 이 화면에 data-eap-phone 을 붙임) 설치 안내를 먼저 보여 줌
   // ============================================================
   const EAP_INSTALL_URL = 'https://serfroste.github.io/Work/eap/';
+  const EAP_US_URL = EAP_INSTALL_URL + 'Elevator_Auto_Pro_phone.user.js';
+  // 올려 둔 폰 등록 기능의 최신 번호 (파일 앞부분 @version 만 읽음 · 한 번 받으면 이 화면 동안 기억)
+  let eapLatest = null;
+  function eapLatestVer() {
+    if (!eapLatest) {
+      eapLatest = fetch(EAP_US_URL + '?t=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-1500' } })
+        .then(r => r.text()).then(t => { const m = /@version\s+([\d.]+)/.exec(t); return m ? m[1] : ''; })
+        .catch(() => { eapLatest = null; return ''; });
+    }
+    return eapLatest;
+  }
+  function eapOlder(a, b) {
+    const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+    return false;
+  }
   function rgEnv() {
     const ua = navigator.userAgent || '';
     const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -3392,7 +3420,22 @@ function __startApp() {
     const info = el('div', 'rg-go-info');
     box.appendChild(info);
     const line = (txt, cls) => info.appendChild(el('div', cls || '', txt));
-    if (env.installed) line(`✓ 이 폰에 등록 기능이 있어요 (${env.installed})`, 'ok');
+    if (env.installed) {
+      line(`✓ 이 폰에 등록 기능이 있어요 (${env.installed})`, 'ok');
+      // 예전 판이면 업데이트 안내 (Tampermonkey 는 하루에 한 번쯤 저절로 받지만 바로 받게)
+      const up = el('div', 'warn');
+      up.hidden = true;
+      info.appendChild(up);
+      eapLatestVer().then(v => {
+        if (!v || !eapOlder(env.installed, v)) return;
+        up.hidden = false;
+        up.appendChild(document.createTextNode(`새 버전 ${v} 이 있어요 → `));
+        const a = el('a', 'rg-go-link', '업데이트');
+        a.href = env.ios ? EAP_INSTALL_URL : EAP_US_URL; a.target = '_blank'; a.rel = 'noopener';
+        up.appendChild(a);
+        up.appendChild(document.createTextNode(env.ios ? ' (설치 페이지에서 [등록 기능 설치]를 다시)' : ' (Tampermonkey 화면에서 [업데이트])'));
+      });
+    }
     else if (env.standalone) line('홈 화면 아이콘으로 연 웹앱이라 등록 기능을 확인할 수 없어요. 아래 버튼이 안 되면 이 웹앱을 사파리(안드로이드는 Edge·Firefox)로 열어 주세요. 아이폰 iOS 26 은 홈 화면에 추가할 때 "웹 앱으로 열기"를 끄면 사파리로 열려요.', 'warn');
     else if (env.chromeAndroid) line('안드로이드 크롬은 등록 기능(확장·유저스크립트)을 쓸 수 없어요 → Edge 또는 Firefox 로 이 웹앱을 열어 주세요.', 'warn');
     else if (env.mobile) line('이 폰(브라우저)에 등록 기능이 아직 없어요 — 처음 한 번만 설치 (3~4번 누르면 끝)', 'warn');
@@ -3920,27 +3963,75 @@ function __startApp() {
     }
     box.appendChild(head);
 
-    const byDay = calDayChips(b);
+    const items = calMonthItems(b);
     const grid = el('div', 'cal-grid');
     WEEKDAYS.forEach((w, i) => grid.appendChild(el('div', 'cal-wd' + (i === 0 ? ' sun' : i === 6 ? ' sat' : ''), w)));
+    box.appendChild(grid);
     const firstWd = new Date(y, m - 1, 1).getDay();
     const days = new Date(y, m, 0).getDate();
-    for (let i = 0; i < firstWd; i++) grid.appendChild(el('div', 'cal-cell empty'));
-    for (let d = 1; d <= days; d++) {
-      const ds = y + '-' + pad2(m) + '-' + pad2(d);
-      const wd = (firstWd + d - 1) % 7;
-      const chips = byDay[ds] || [];
-      const cell = el('button', 'cal-cell big' + (wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') +
-        (ds < cal.today ? ' past' : '') + (ds === cal.today ? ' today' : '') + (chips.length ? ' has' : '') + (ds === calDay ? ' sel' : ''));
-      cell.dataset.date = ds;
-      cell.appendChild(el('span', 'd', String(d)));
-      chips.slice(0, chips.length > 3 ? 2 : 3).forEach(x => cell.appendChild(el('span', 'cal-ev t-' + x.t, x.label)));
-      if (chips.length > 3) cell.appendChild(el('span', 'cal-ev-more', '+' + (chips.length - 2)));
-      cell.setAttribute('aria-label', m + '월 ' + d + '일' + (chips.length ? ' ' + chips.map(x => CAL_T_LABEL[x.t] + ' ' + x.label).join(', ') : ''));
-      cell.onclick = () => { calDay = calDay === ds ? '' : ds; renderCal(); };
-      grid.appendChild(cell);
+    const LANES = 3;
+    for (let w = 0; w * 7 < firstWd + days; w++) {
+      const dates = [];
+      for (let c = 0; c < 7; c++) { const d = w * 7 + c - firstWd + 1; dates.push(d >= 1 && d <= days ? y + '-' + pad2(m) + '-' + pad2(d) : ''); }
+      // 이 주에 걸친 일정 → 이어진 칸끼리 막대 하나 (토·일 빼기면 주말에서 끊김)
+      const segs = [];
+      items.forEach(it => {
+        let run = null;
+        for (let c = 0; c < 7; c++) {
+          const ds = dates[c];
+          const on = !!ds && ds >= it.s && ds <= it.e && !(it.skipWe && (c === 0 || c === 6));
+          if (on) { if (run) run.c1 = c; else { run = { it: it, c0: c, c1: c }; segs.push(run); } } else run = null;
+        }
+      });
+      segs.sort((a, b2) => (b2.c1 - b2.c0) - (a.c1 - a.c0) || a.c0 - b2.c0);   // 긴 막대 먼저 자리 잡기 (같으면 원래 순서)
+      const used = [], hidden = [0, 0, 0, 0, 0, 0, 0], onDay = [[], [], [], [], [], [], []];
+      const week = el('div', 'cal-week');
+      const bars = [];
+      segs.forEach(sg => {
+        for (let c = sg.c0; c <= sg.c1; c++) onDay[c].push(sg.it);
+        let L = 0;
+        for (; L < LANES; L++) {
+          let free = true;
+          for (let c = sg.c0; c <= sg.c1; c++) if (used[L] && used[L][c]) free = false;
+          if (free) break;
+        }
+        if (L >= LANES) { for (let c = sg.c0; c <= sg.c1; c++) hidden[c]++; return; }
+        used[L] = used[L] || [];
+        for (let c = sg.c0; c <= sg.c1; c++) used[L][c] = true;
+        const it = sg.it;
+        const bar = el('span', 'cal-ev t-' + it.t + (dates[sg.c0] > it.s ? ' cont-l' : '') + (dates[sg.c1] < it.e ? ' cont-r' : '') + (it.e < cal.today ? ' past' : ''), it.label);
+        bar.style.gridColumn = (sg.c0 + 1) + ' / ' + (sg.c1 + 2);
+        bar.style.gridRow = String(L + 2);
+        bars.push(bar);
+      });
+      const more = hidden.some(n => n);
+      week.style.gridTemplateRows = '21px repeat(' + LANES + ', 16px)' + (more ? ' 13px' : ' 4px');
+      for (let c = 0; c < 7; c++) {
+        const ds = dates[c];
+        let cell;
+        if (!ds) cell = el('div', 'cal-cell empty');
+        else {
+          const d = Number(ds.slice(8));
+          cell = el('button', 'cal-cell big' + (c === 0 ? ' sun' : c === 6 ? ' sat' : '') +
+            (ds < cal.today ? ' past' : '') + (ds === cal.today ? ' today' : '') + (onDay[c].length ? ' has' : '') + (ds === calDay ? ' sel' : ''));
+          cell.dataset.date = ds;
+          cell.appendChild(el('span', 'd', String(d)));
+          cell.setAttribute('aria-label', m + '월 ' + d + '일' + (onDay[c].length ? ' ' + onDay[c].map(x => CAL_T_LABEL[x.t] + ' ' + x.label).join(', ') : ''));
+          cell.onclick = () => { calDay = calDay === ds ? '' : ds; renderCal(); };
+        }
+        cell.style.gridColumn = String(c + 1);
+        week.appendChild(cell);
+      }
+      bars.forEach(x => week.appendChild(x));
+      hidden.forEach((n, c) => {
+        if (!n) return;
+        const mo = el('span', 'cal-ev-more', '+' + n);
+        mo.style.gridColumn = String(c + 1);
+        mo.style.gridRow = String(LANES + 2);
+        week.appendChild(mo);
+      });
+      box.appendChild(week);
     }
-    box.appendChild(grid);
     const lg = el('div', 'cal-legend');
     [['insp', '#3b82f6'], ['def', '#f97316'], ['fix', '#14b8a6'], ['ev', '#8b5cf6']].forEach(([t, color]) => {
       const sp = el('span', '');
@@ -3956,14 +4047,22 @@ function __startApp() {
 
   const CAL_T_LABEL = { insp: '검사', def: '부적합', fix: '현장시정', ev: '일정' };
 
-  // 날짜 → 달력 칸에 넣을 짧은 글 [{ t, label }] (사람이 넣은 일정 → 검사 → 부적합·현장시정 순)
-  function calDayChips(b) {
-    const out = {};
-    const add = (ds, t, label) => { (out[ds] = out[ds] || []).push({ t: t, label: label }); };
-    (cal.events || []).forEach(e => add(e.date, 'ev', e.title));
-    b.cards.forEach(c => add(c.date, 'insp', calShortName(c.name)));
-    calDefGroups().forEach(g => add(g.date, g.kind, calShortName(g.site)));
+  // 달력에 그릴 것 [{ t, label, s: 시작, e: 끝, skipWe }] (사람이 넣은 일정 → 검사 → 부적합·현장시정 순)
+  function calMonthItems(b) {
+    const out = [];
+    (cal.events || []).forEach(e => out.push({ t: 'ev', label: e.title, s: e.date, e: calEvEnd(e), skipWe: !!e.skipWe }));
+    b.cards.forEach(c => out.push({ t: 'insp', label: calShortName(c.name), s: c.date, e: c.date }));
+    calDefGroups().forEach(g => out.push({ t: g.kind, label: calShortName(g.site), s: g.date, e: g.date }));
     return out;
+  }
+  function calEvEnd(e) { return e.end && e.end > e.date ? e.end : e.date; }
+  function calIsWe(ds) { const w = new Date(ds + 'T00:00:00').getDay(); return w === 0 || w === 6; }
+  // 그 날에 걸린 일정인지 (토·일 빼기면 주말은 아님)
+  function calEvOn(e, ds) { return ds >= e.date && ds <= calEvEnd(e) && !(e.skipWe && calIsWe(ds)); }
+  // '12/17(목)~12/19(토)'
+  function calRangeText(e) {
+    const f = ds => Number(ds.slice(5, 7)) + '/' + Number(ds.slice(8)) + '(' + WEEKDAYS[new Date(ds + 'T00:00:00').getDay()] + ')';
+    return f(e.date) + '~' + f(calEvEnd(e));
   }
   // 칸이 좁아서 현장명 앞뒤 군더더기를 뗌 ('(주)' · 띄어쓰기)
   function calShortName(n) {
@@ -3998,7 +4097,9 @@ function __startApp() {
   function renderCalAgenda(list, b) {
     const inRange = ds => (calDay ? ds === calDay : ds.slice(0, 7) === calMonth);
     const cards = b.cards.filter(c => inRange(c.date));
-    const evs = (cal.events || []).filter(e => inRange(e.date));
+    const mFirst = calMonth + '-01', mLast = calMonth + '-31';
+    const evs = (cal.events || []).filter(e => (calDay ? calEvOn(e, calDay) : e.date <= mLast && calEvEnd(e) >= mFirst))
+      .map(e => Object.assign({}, e, { at: calDay || (e.date < mFirst ? mFirst : e.date) }));   // 달 목록에선 시작 날(또는 그 달 1일) 아래에
     const dgs = calDefGroups().filter(g => inRange(g.date));
     const parts = [];
     if (cards.length) parts.push('검사 ' + cards.length + '곳');
@@ -4023,14 +4124,14 @@ function __startApp() {
       return;
     }
     const dates = [];
-    cards.concat(evs, dgs).forEach(x => { if (dates.indexOf(x.date) === -1) dates.push(x.date); });
+    cards.concat(dgs).map(x => x.date).concat(evs.map(e => e.at)).forEach(ds => { if (dates.indexOf(ds) === -1) dates.push(ds); });
     dates.sort();
     dates.forEach(ds => {
       if (!calDay) {
         list.appendChild(el('div', 'cal-date' + (ds < cal.today ? ' past' : ds === cal.today ? ' today' : ''),
                             calDayTitle(ds) + (ds < cal.today ? ' (지남)' : '')));
       }
-      evs.filter(e => e.date === ds).forEach(e => list.appendChild(renderCalEvCard(e)));
+      evs.filter(e => e.at === ds).forEach(e => list.appendChild(renderCalEvCard((cal.events || []).find(x => x.id === e.id) || e)));
       cards.filter(c => c.date === ds).forEach(c => list.appendChild(renderCalCard(c)));
       dgs.filter(g => g.date === ds).forEach(g => list.appendChild(renderCalDefCard(g)));
     });
@@ -4038,7 +4139,7 @@ function __startApp() {
 
   // 사람이 넣은 일정 카드 (쓴 사람·주인은 누르면 고치기)
   function renderCalEvCard(e) {
-    const card = el('div', 'cal-card cal-ev-card' + (e.date < cal.today ? ' past' : '') + (e.canEdit ? ' edit' : ''));
+    const card = el('div', 'cal-card cal-ev-card' + (calEvEnd(e) < cal.today ? ' past' : '') + (e.canEdit ? ' edit' : ''));
     const row = el('div', 'cal-row');
     row.appendChild(el('div', 'cal-time ev', e.time || '종일'));
     const body = el('div', 'cal-body');
@@ -4048,6 +4149,7 @@ function __startApp() {
     body.appendChild(l1);
     if (e.memo) body.appendChild(el('div', 'cal-memo', e.memo));
     const meta = el('div', 'cal-meta');
+    if (calEvEnd(e) > e.date) meta.appendChild(el('span', 'cal-src mw', calRangeText(e) + (e.skipWe ? ' · 토·일 빼고' : '')));
     meta.appendChild(el('span', '', e.mine ? '내가 넣은 일정' : (e.by || '?') + ' 님 일정'));
     if (e.canEdit) meta.appendChild(el('span', 'cal-src mw', '눌러서 고치기'));
     body.appendChild(meta);
@@ -4083,8 +4185,31 @@ function __startApp() {
     openV6Sheet(sheet => {
       sheet.appendChild(el('h2', '', ev ? '일정 고치기' : '일정 추가'));
       if (ev && !ev.mine) sheet.appendChild(el('div', 'readonly', (ev.by || '?') + ' 님이 넣은 일정이에요'));
-      sheet.appendChild(el('label', '', '날짜'));
-      const fd = el('input'); fd.type = 'date'; fd.value = (ev && ev.date) || date; sheet.appendChild(fd);
+      sheet.appendChild(el('label', '', '날짜 (여러 날이면 끝 날짜를 뒤로)'));
+      const dr = el('div', 'cal-range');
+      const fd = el('input'); fd.type = 'date'; fd.value = (ev && ev.date) || date; fd.setAttribute('aria-label', '시작 날짜');
+      const fe = el('input'); fe.type = 'date'; fe.value = (ev && calEvEnd(ev)) || fd.value; fe.setAttribute('aria-label', '끝 날짜');
+      dr.appendChild(fd); dr.appendChild(el('span', '', '~')); dr.appendChild(fe);
+      sheet.appendChild(dr);
+      const wk = el('label', 'cal-chk');
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!(ev && ev.skipWe);
+      const wkTxt = el('span', '', '토·일 빼기');
+      wk.appendChild(cb); wk.appendChild(wkTxt);
+      sheet.appendChild(wk);
+      const sync = () => {
+        if (fd.value && (!fe.value || fe.value < fd.value)) fe.value = fd.value;
+        fe.min = fd.value;
+        const multi = !!fd.value && fe.value > fd.value;
+        wk.style.display = multi ? '' : 'none';
+        if (multi) {
+          const n = Math.round((new Date(fe.value + 'T00:00:00') - new Date(fd.value + 'T00:00:00')) / 86400000) + 1;
+          let we = 0;
+          for (let i = 0; i < n; i++) if (calIsWe(calAddDays(fd.value, i))) we++;
+          wkTxt.textContent = '토·일 빼기 (' + n + '일 중 ' + (cb.checked ? n - we + '일만' : '주말 ' + we + '일') + ')';
+        }
+      };
+      fd.onchange = sync; fe.onchange = sync; cb.onchange = sync; fd.oninput = sync; fe.oninput = sync;
+      sync();
       sheet.appendChild(el('label', '', '시간 (모르면 비워두기)'));
       const ft = el('input'); ft.type = 'time'; ft.value = (ev && ev.time) || ''; sheet.appendChild(ft);
       sheet.appendChild(el('label', '', '제목'));
@@ -4126,8 +4251,12 @@ function __startApp() {
       no.onclick = closeV6Sheet;
       const ok = el('button', 'primary', '저장');
       ok.onclick = () => {
-        const p = { id: ev ? ev.id : '', date: fd.value, time: ft.value, title: fn.value.trim(), memo: fm.value.trim(), vis: vis };
+        sync();
+        const p = { id: ev ? ev.id : '', date: fd.value, end: fe.value || fd.value, skipWe: cb.checked && fe.value > fd.value,
+                    time: ft.value, title: fn.value.trim(), memo: fm.value.trim(), vis: vis };
         if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) { toast('날짜를 골라 주세요'); return; }
+        if (p.end < p.date) { toast('끝 날짜가 시작 날짜보다 앞이에요'); return; }
+        if ((new Date(p.end + 'T00:00:00') - new Date(p.date + 'T00:00:00')) / 86400000 >= 92) { toast('여러 날 일정은 92일까지만 넣을 수 있어요'); return; }
         if (!p.title) { toast('제목을 적어 주세요'); fn.focus(); return; }
         busy(true);
         callServer('saveCalEvent', p).then(r => {
