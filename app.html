@@ -46,7 +46,7 @@
    [v5 변경사항] — 바뀐 곳마다 "[v5]" 주석 (점검·검사 화면은 그대로)
      1) 맨 위 [등록] 버튼 → 자체점검 등록 시간표
         - 날짜(이번 달 1일~오늘) 먼저 고르고, 주점검자 탭(주 구본석 / 주 최성렬) 고르고, 현장을 채워 넣음
-        - 대당 30분 연속, 현장 사이 이동시간 칩(0·5·10·15·20·30분), 시작 09:00, 11:30~12:59 시작 안 함(현장별 예외)
+        - 대당 30분 연속, 현장 사이 이동시간 칩(0·5·10·15·20·30분), 시작 09:00, 점심시간(기본 11:30~13:00, [점심] 버튼으로 바꿈)에는 시작 안 함(현장별 예외)
         - 시간을 누르면 −/+5분 · 직접 입력 · 빠른 선택 → 그 시간에 고정, 뒤 현장은 자동으로 밀림
         - 이미 전산에 등록된 것(숨김 탭 '등록데이터')은 회색 칸, 같은 주점검자면 피해서 배치
         - 여러 대 현장은 호기를 골라서 날짜를 나눠 넣을 수 있음
@@ -503,7 +503,7 @@
     .rg-dur { height: 34px; border: 1px solid var(--line); border-radius: 17px; background: var(--card); color: #374151; padding: 0 10px; font-size: 12px; white-space: nowrap; }   /* [v7.5] */
     .rg-dur.on { border-color: #93c5fd; background: #eff6ff; color: #1e40af; font-weight: 700; }
     .rg-travel.zero { border: 1px dashed #9ca3af; background: var(--card); color: #374151; font-weight: 400; }
-    .rg-lunch { border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 13px; padding: 9px 12px; display: flex; justify-content: space-between; }
+    .rg-lunch { border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 13px; padding: 9px 12px; display: flex; justify-content: space-between; width: 100%; border: 0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
     .rg-locked { border-radius: 12px; background: #e5e7eb; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
     .rg-locked .t { font-size: 14px; font-weight: 700; color: #1f2937; }
     .rg-locked .s { font-size: 12px; color: #374151; }
@@ -920,7 +920,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.3] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.4] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -970,7 +970,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.3' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.4' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1159,6 +1159,7 @@ function __startApp() {
     if ('ysd_inspFilter' in got && ['prep', 'defect', 'all', 'm-1', 'm0', 'm1', 'm2'].includes(got.ysd_inspFilter)) inspFilter = got.ysd_inspFilter;
     if ('ysd_calView' in got && ['up', 'none'].includes(got.ysd_calView)) calView = got.ysd_calView;
     if ('ysd_regLunch' in got) regLunchSkip = got.ysd_regLunch !== 'false';
+    if ('ysd_regLunchTime' in got && typeof rgLunchParse === 'function') { const lt = rgLunchParse(got.ysd_regLunchTime); if (lt) [RG_LUNCH_FROM, RG_LUNCH_TO] = lt; }
     if ('ysd_regMissOpen' in got) regMissOpen = got.ysd_regMissOpen === 'true';
     if ('ysd_alertTeam' in got && /^[\w-]{1,30}$/.test(got.ysd_alertTeam)) { alertTeam = got.ysd_alertTeam; if (mode === 'alert' && alerts) renderAlerts(); }   // [v6.7]
     if ('ysd_team' in got && TEAMS.some(t => t.id === got.ysd_team) && got.ysd_team !== TEAM && typeof switchTeam === 'function') { switchTeam(got.ysd_team); teamTitle(); }   // [v7]
@@ -2729,7 +2730,7 @@ function __startApp() {
   // ============================================================
   // [v5] [9] 등록 시간표
   //   - 날짜를 먼저 고르고 → 그 날짜에 등록할 현장(점검 체크된 것)을 채워 넣음
-  //   - 대당 30분 연속, 현장 사이 이동시간(0·5·10·15·20·30분), 11:30~12:59 에는 시작 안 함(현장별 예외)
+  //   - 대당 30분 연속, 현장 사이 이동시간(0·5·10·15·20·30분), 점심시간(기본 11:30~13:00, 폰마다 바꿈)에는 시작 안 함(현장별 예외)
   //   - 시간을 직접 바꾸면 그 시간에 "고정", 뒤 현장은 알아서 밀림
   //   - 겹침은 같은 주점검자끼리만 봄. 이미 전산에 등록된 것(회색)은 피해서 배치
   //   - [저장] → 숨김 탭 '등록계획' + I열('일')
@@ -2738,8 +2739,17 @@ function __startApp() {
   const RG_DURS = [10, 15, 20, 30, 40, 50, 60];   // [v7.5] 고를 수 있는 대당 점검시간
   const rgDefDur = () => { const v = Number(loadPref('ysd_regDur', '')); return RG_DURS.indexOf(v) !== -1 ? v : RG_UNIT; };   // [v7.5]
   const rgDur = it => (it && RG_DURS.indexOf(Number(it.dur)) !== -1 ? Number(it.dur) : RG_UNIT);                          // [v7.5]
-  const RG_LUNCH_FROM = 690;          // 11:30
-  const RG_LUNCH_TO = 780;            // 13:00 (11:30~12:59 에는 시작 안 함)
+  // 점심시간 = 이 사이에는 현장 점검을 시작하지 않음. 기본 11:30~13:00, 폰마다 바꿀 수 있음 (ysd_regLunchTime 'HH:MM-HH:MM')
+  const RG_LUNCH_DEF = [690, 780];
+  const RG_LUNCH_PRESETS = [[690, 780], [720, 780], [690, 750], [660, 720], [750, 810]];
+  function rgLunchParse(v) {
+    const m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(String(v || ''));
+    if (!m) return null;
+    const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+    return rgLunchOk(a, b) ? [a, b] : null;
+  }
+  // 10:00~15:00 안에서 30분~3시간만 (잘못 눌러 하루가 통째로 막히지 않게)
+  const rgLunchOk = (a, b) => a >= 600 && b <= 900 && b - a >= 30 && b - a <= 180 && a % 5 === 0 && b % 5 === 0;
   const RG_DEFAULT_START = 540;       // 09:00
   const RG_LATE = 18 * 60;            // 18시 넘으면 알려줌
   const RG_TRAVELS = [0, 5, 10, 15, 20, 30];
@@ -2754,6 +2764,7 @@ function __startApp() {
   let regDate = '';                   // 고른 날짜 'YYYY-MM-DD'
   let regLane = '';                   // 고른 주점검자 이름
   let regLunchSkip = loadPref('ysd_regLunch', 'true') !== 'false';
+  let [RG_LUNCH_FROM, RG_LUNCH_TO] = rgLunchParse(loadPref('ysd_regLunchTime', '')) || RG_LUNCH_DEF;
   const regDrafts = {};               // '날짜|주점검자' → { start, items: [{uid, siteRow, units:[행], travel, pin, lunchOk}], dirty }
   let regSeq = 0;
   let regSheetState = null;           // 열린 창 { type: 'add' | 'time' | 'travel', ... }
@@ -2912,7 +2923,7 @@ function __startApp() {
         for (let g = 0; g < 40; g++) {
           let moved = false;
           if (regLunchSkip && !it.lunchOk && s >= RG_LUNCH_FROM && s < RG_LUNCH_TO) {
-            if (pinnedFirst) { conflict = conflict || '점심시간(11:30~12:59)이에요. 그대로 두려면 "점심시간에도 넣기"를 켜세요'; break; }
+            if (pinnedFirst) { conflict = conflict || `점심시간(${rgFmt(RG_LUNCH_FROM)}~${rgFmt(RG_LUNCH_TO)})이에요. 그대로 두려면 "점심시간에도 넣기"를 켜세요`; break; }
             s = RG_LUNCH_TO; moved = true;
           }
           const hit = locked.filter(b => s < b.end && s + rgDur(it) > b.start)[0];
@@ -3007,8 +3018,9 @@ function __startApp() {
     ctrl.appendChild(minus);
     ctrl.appendChild(el('span', 'rg-start', rgFmt(dr.start)));
     ctrl.appendChild(plus);
-    const lunch = el('button', 'rg-toggle' + (regLunchSkip ? ' on' : ''), regLunchSkip ? '점심 비우기 켜짐' : '점심 비우기 꺼짐');
-    lunch.onclick = () => { regLunchSkip = !regLunchSkip; savePref('ysd_regLunch', regLunchSkip); Object.keys(regDrafts).forEach(k => { if (regDrafts[k].items.length) regDrafts[k].dirty = true; }); renderReg(); };
+    const lunch = el('button', 'rg-toggle' + (regLunchSkip ? ' on' : ''), regLunchSkip ? `점심 ${rgFmt(RG_LUNCH_FROM)}~${rgFmt(RG_LUNCH_TO)} 비움` : '점심 비우기 꺼짐');
+    lunch.setAttribute('aria-label', '점심시간 바꾸기');
+    lunch.onclick = rgOpenLunch;
     ctrl.appendChild(lunch);
     head.appendChild(ctrl);
 
@@ -3332,9 +3344,10 @@ function __startApp() {
         wrap.appendChild(row);
       }
       if (d.kind === 'lunch') {
-        const l = el('div', 'rg-lunch');
-        l.appendChild(el('b', '', '점심 11:30~12:59'));
-        l.appendChild(el('span', '', '이 시간엔 시작 안 함'));
+        const l = el('button', 'rg-lunch');
+        l.appendChild(el('b', '', `점심 ${rgFmt(RG_LUNCH_FROM)}~${rgFmt(RG_LUNCH_TO)}`));
+        l.appendChild(el('span', '', '이 시간엔 시작 안 함 · 바꾸기'));
+        l.onclick = rgOpenLunch;
         wrap.appendChild(l);
       } else if (d.kind === 'locked') {
         const c = el('div', 'rg-locked');
@@ -3452,6 +3465,7 @@ function __startApp() {
   function rgOpenTime(uid) { regSheetState = { type: 'time', uid: uid }; renderRegSheet(); openRegSheet(); }
   function rgOpenTravel(uid) { regSheetState = { type: 'travel', uid: uid }; renderRegSheet(); openRegSheet(); }
   function rgOpenDur(uid) { regSheetState = { type: 'dur', uid: uid }; renderRegSheet(); openRegSheet(); }   // [v7.5]
+  function rgOpenLunch() { regSheetState = { type: 'lunch' }; renderRegSheet(); openRegSheet(); }
 
   // 추가할 수 있는 현장: 아직 전산 등록 안 됐고, J 체크 안 됐고, 어느 날짜에도 계획 안 된 호기가 남은 곳
   function rgPool(q, all) {
@@ -3471,6 +3485,7 @@ function __startApp() {
     else if (st.type === 'time') rgSheetTime(box, st);
     else if (st.type === 'dur') rgSheetDur(box, st);   // [v7.5]
     else if (st.type === 'go') rgSheetGo(box, st);     // [v8.9]
+    else if (st.type === 'lunch') rgSheetLunch(box);
     else rgSheetTravel(box, st);
   }
 
@@ -3774,6 +3789,52 @@ function __startApp() {
   }
 
   // [v7.5] 대당 점검시간 고르기 (그 현장만 · 다음에 넣는 현장 기본값으로 기억)
+  // 점심시간 창 — 켜기/끄기 · 시작·끝 시각 (이 폰이 기억, 바뀌면 계획 시각이 다시 계산되니 [저장] 필요)
+  function rgSheetLunch(box) {
+    const apply = (on, a, b) => {
+      if (!rgLunchOk(a, b)) { toast('점심은 10:00~15:00 안에서 30분~3시간으로 골라 주세요'); return; }
+      const changed = on !== regLunchSkip || a !== RG_LUNCH_FROM || b !== RG_LUNCH_TO;
+      regLunchSkip = on; RG_LUNCH_FROM = a; RG_LUNCH_TO = b;
+      savePref('ysd_regLunch', on);
+      savePref('ysd_regLunchTime', rgFmt(a) + '-' + rgFmt(b));
+      if (changed) Object.keys(regDrafts).forEach(k => { if (regDrafts[k].items.length) regDrafts[k].dirty = true; });
+      renderReg(); renderRegSheet();
+    };
+    box.appendChild(el('h2', '', '점심시간'));
+    box.appendChild(el('div', 'rg-sub', '이 사이에는 현장 점검을 시작하지 않아요 · 이 폰이 기억해요'));
+    const onBtn = el('button', 'rg-wide' + (regLunchSkip ? ' on' : ''), regLunchSkip ? '점심 비우기 켜짐 · 눌러서 끄기' : '점심 비우기 꺼짐 · 눌러서 켜기');
+    onBtn.onclick = () => apply(!regLunchSkip, RG_LUNCH_FROM, RG_LUNCH_TO);
+    box.appendChild(onBtn);
+    const row = (label, cur, set) => {
+      box.appendChild(el('div', 'rg-sub', label));
+      const line = el('div', 'rg-timeline');
+      const m = el('button', '', '−10분'); m.onclick = () => set(cur - 10);
+      const inp = el('input'); inp.type = 'time'; inp.value = rgFmt(cur); inp.step = 300;
+      inp.setAttribute('aria-label', label + ' 직접 입력');
+      inp.onchange = () => { const v = rgParse(inp.value); if (v !== null) set(Math.round(v / 5) * 5); };
+      const p = el('button', '', '+10분'); p.onclick = () => set(cur + 10);
+      line.appendChild(m); line.appendChild(inp); line.appendChild(p);
+      box.appendChild(line);
+    };
+    row('시작', RG_LUNCH_FROM, v => apply(true, v, RG_LUNCH_TO));
+    row('끝 (이 시각부터 다시 시작)', RG_LUNCH_TO, v => apply(true, RG_LUNCH_FROM, v));
+    const chips = el('div', 'rg-chips');
+    chips.style.marginTop = '10px';
+    RG_LUNCH_PRESETS.forEach(([a, b]) => {
+      const on = regLunchSkip && a === RG_LUNCH_FROM && b === RG_LUNCH_TO;
+      const c = el('button', 'rg-chip' + (on ? ' on' : ''), `${rgFmt(a)}~${rgFmt(b)}`);
+      c.onclick = () => apply(true, a, b);
+      chips.appendChild(c);
+    });
+    box.appendChild(chips);
+    box.appendChild(el('div', 'rg-info', '바꾸면 계획 시각이 다시 맞춰져요 → 아래 [저장]을 눌러야 등록 계획에 들어가요'));
+    const actions = el('div', 'sheet-actions');
+    const close = el('button', '', '닫기');
+    close.onclick = closeRegSheet;
+    actions.appendChild(close);
+    box.appendChild(actions);
+  }
+
   function rgSheetDur(box, st) {
     const f = rgFindItem(st.uid);
     if (!f) { closeRegSheet(); return; }
