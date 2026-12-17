@@ -259,6 +259,9 @@
     .meta { font-size: 0.875rem; color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
     .meta a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .meta .chk-at { color: #15803d; font-weight: 600; }   /* [v8.4] 점검 체크 시각 */
+.meta .reg-done { color: #fff; background: #0f766e; border-radius: 6px; padding: 0 6px; font-weight: 700; }   /* 이번 달 전산 등록됨 */
+.meta .reg-wait { color: #92400e; background: #fef3c7; border-radius: 6px; padding: 0 6px; font-weight: 700; }   /* J 체크 · 전산 확인 전 */
+.units-toggle .rg-cnt { color: #0f766e; font-weight: 700; margin-right: 10px; }
     .note {
       margin-top: 6px; font-size: 0.875rem; background: #fffbeb; border-radius: 8px;
       padding: 6px 8px; white-space: pre-wrap; word-break: break-all;
@@ -575,6 +578,14 @@
     }
     body.compact .mode-btn .mb-n { min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; }
     .rg-miss { background: var(--card); border: 1px solid #d1d5db; border-radius: 12px; margin-bottom: 10px; word-break: keep-all; }
+    .rg-qv { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; background: #f0fdfa; border: 1px solid #99f6e4; }
+    .rg-qv .t { flex: 1; min-width: 0; font-size: 13px; color: #134e4a; word-break: keep-all; }
+    .rg-qv .t b { color: #0f766e; }
+    .rg-qv.busy .t { color: #0f766e; }
+    .rg-qv.bad { background: #fffbeb; border-color: #fde68a; }
+    .rg-qv.bad .t { color: #92400e; }
+    .rg-qv button { flex: 0 0 auto; min-height: 36px; border: 1px solid #0f766e; border-radius: 10px; background: #fff; color: #0f766e; font-size: 13px; font-weight: 700; padding: 0 10px; font-family: inherit; }
+    .rg-qv button:disabled { opacity: .5; }
     .rg-miss-head { width: 100%; min-height: 46px; border: none; background: none; padding: 8px 12px; display: flex; align-items: center; gap: 8px; text-align: left; }
     .rg-miss-head .t { flex: 1; font-size: 15px; font-weight: 700; color: var(--text); }
     .rg-miss-head .a { font-size: 12px; color: var(--accent); font-weight: 600; white-space: nowrap; }
@@ -909,7 +920,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.2] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.3] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -959,7 +970,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.2' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.3' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1491,6 +1502,9 @@ function __startApp() {
 
         const toggle = el('button', 'units-toggle', (isOpen ? '▴ ' : '▾ ') + '호기 ' + site.units.length + '개');
         toggle.appendChild(el('span', 'count', '점검 ' + doneCount + '/' + site.units.length));
+        const regIds = site.units.filter(u => /^\d{7}$/.test(String(u.id || '').trim()));
+        const regN = regIds.filter(u => u.reg && u.reg.st === 'done').length;
+        if (regN) toggle.appendChild(el('span', 'count rg-cnt', '등록 ' + regN + '/' + regIds.length));
         toggle.onclick = () => {
           expanded.has(site.row) ? expanded.delete(site.row) : expanded.add(site.row);
           renderList();
@@ -1531,6 +1545,12 @@ function __startApp() {
 
     const meta = el('div', 'meta');
     if (item.checked && item.checkedAt) meta.appendChild(el('span', 'chk-at', '✓ ' + item.checkedAt));   // [v8.4] 시트 C 점검날짜와 같은 시각
+    if (item.reg && item.reg.st === 'done') meta.appendChild(el('span', 'reg-done', '전산 등록 ' + Number(item.reg.date.slice(5, 7)) + '/' + Number(item.reg.date.slice(8))));
+    else if (item.reg && item.reg.st === 'wait') meta.appendChild(el('span', 'reg-wait', '등록함 · 전산 확인 전'));
+    else if (!isUnit && item.units && item.units.length) {   // 여러 대 현장 맨 위 줄 = 호기 전부 등록됐을 때만
+      const ids = item.units.filter(u => /^\d{7}$/.test(String(u.id || '').trim()));
+      if (ids.length && ids.every(u => u.reg && u.reg.st === 'done')) meta.appendChild(el('span', 'reg-done', '전산 등록 완료'));
+    }
     if (item.qty) meta.appendChild(el('span', '', item.qty + '대'));
     if (item.model) meta.appendChild(el('span', '', item.model));
     if (item.id) {
@@ -2729,6 +2749,8 @@ function __startApp() {
 
   let reg = null;                     // 서버 getRegisterData 결과
   let regLoadedAt = 0;
+  // [지금 전산 확인] 상태 — 등록 화면을 열 때 확인 대기·오늘까지 계획한 호기를 저절로 한 번 확인
+  const regQv = { busy: false, at: '', text: '', bad: false, autoAt: 0 };
   let regDate = '';                   // 고른 날짜 'YYYY-MM-DD'
   let regLane = '';                   // 고른 주점검자 이름
   let regLunchSkip = loadPref('ysd_regLunch', 'true') !== 'false';
@@ -2769,6 +2791,7 @@ function __startApp() {
   function loadReg() {
     callServer('getRegisterData')
       .then(data => {
+        if (reg && reg.team !== data.team) { regQv.text = ''; regQv.bad = false; regQv.autoAt = 0; }   // 다른 조로 바꿈
         reg = data;
         regLoadedAt = Date.now();
         rgSiteByRow = {}; rgUnitByRow = {};
@@ -2788,6 +2811,7 @@ function __startApp() {
         }
         if (mode === 'reg') renderReg();
         rgUpdateBadge();   // [v5.2] 다른 화면을 보고 있어도 [등록] 버튼 숫자는 맞춤
+        rgQuickVerify(false);
       })
       .catch(err => { if (mode === 'reg') listStatus('불러오기 실패: ' + err.message); });
   }
@@ -3043,6 +3067,78 @@ function __startApp() {
     return '';
   }
 
+  // 저절로: 확인 대기(J 체크) · 오늘까지 계획한 호기가 있을 때만, 5분에 한 번 / 직접 누르면 점검 체크된 현장까지
+  function rgQvTargets() {
+    const used = rgUsed();
+    let n = 0;
+    reg.sites.forEach(s => s.units.forEach(u => {
+      if (u.reg) return;
+      if (u.j || (s.isGroup && s.j)) { n++; return; }
+      const k = used[u.row];
+      if (k && k.split('|')[0] <= reg.today && !(regDrafts[k] && regDrafts[k].dirty)) n++;
+    }));
+    return n;
+  }
+  function rgQuickVerify(force) {
+    if (!reg || regQv.busy) return;
+    if (!force && (Date.now() - regQv.autoAt < 5 * 60000 || !rgQvTargets())) return;
+    if (!force) regQv.autoAt = Date.now();
+    regQv.busy = true; regQv.bad = false;
+    regQv.text = '전산(공공데이터)에서 이번 달 등록을 확인하는 중…';
+    if (mode === 'reg') renderReg();
+    const team = reg.team;
+    callServer('refreshRegStatus', { force: !!force })
+      .then(r => {
+        regQv.busy = false;
+        if (!reg || reg.team !== team) return;
+        if (!r || r.ok === false) { regQv.bad = true; regQv.text = (r && r.message) || '바로 확인을 못 했어요'; if (mode === 'reg') renderReg(); return; }
+        regQv.at = r.at;
+        const parts = [];
+        if (!r.checked) parts.push(force ? '확인할 미등록 호기가 없어요' : '새로 확인할 호기 없음');
+        if (r.found.length) parts.push(`<b>${r.found.length}대 등록 확인</b>`);
+        if (r.notYet) parts.push(`${r.notYet}대 아직 전산에 없음`);
+        if (r.failed) parts.push(`${r.failed}대 확인 실패`);
+        if (r.left) parts.push(`${r.left}대는 다음에`);
+        regQv.text = `${r.at} 전산 확인 · ` + parts.join(' · ') + (r.message ? ' · ' + r.message : '');
+        regQv.bad = !!(r.failed && !r.found.length && !r.notYet);
+        if (r.found.length) {
+          toast(`전산 등록 ${r.found.length}대 새로 확인했어요`);
+          if (CAN('check') && lastLoadedAt) loadData();   // [점검] 화면 '전산 등록' 표시도 새로
+          const dirty = Object.keys(regDrafts).some(k => regDrafts[k].dirty);
+          if (!dirty) { loadReg(); return; }   // 시간표까지 새로 (저장 안 한 계획이 있으면 호기 표시만 바꿈)
+          r.found.forEach(f => {
+            const hit = rgUnitByRow[f.row];
+            if (!hit || hit.unit.id !== f.id) return;
+            hit.unit.reg = { date: f.date, st: f.st, en: f.en, main: f.main, sub: f.sub, quick: f.at };
+            hit.unit.st = '등록됨'; hit.unit.j = true;
+          });
+          rgUpdateBadge();
+        }
+        if (mode === 'reg') renderReg();
+      })
+      .catch(err => { regQv.busy = false; regQv.bad = true; regQv.text = '바로 확인을 못 했어요: ' + err.message; if (mode === 'reg') renderReg(); });
+  }
+  // 등록 화면 맨 위 한 줄: 전산 확인 기준 시각 + [지금 전산 확인]
+  function rgRenderQuick(container) {
+    const box = el('div', 'rg-qv' + (regQv.busy ? ' busy' : '') + (regQv.bad ? ' bad' : ''));
+    const t = el('div', 't');
+    if (regQv.text) {
+      // 서버 숫자만 굵게 (글자는 이 코드가 만든 것뿐)
+      regQv.text.split(/(<b>.*?<\/b>)/).forEach(part => {
+        const m = /^<b>(.*)<\/b>$/.exec(part);
+        if (m) t.appendChild(el('b', '', m[1])); else if (part) t.appendChild(document.createTextNode(part));
+      });
+    } else {
+      t.textContent = reg.dataUpdatedAt ? `전산 ${reg.dataUpdatedAt.substring(5).replace('-', '/')} 매일 확인 기준 · 방금 등록한 건은 [지금 전산 확인]` : '전산 확인 기록 없음 · [지금 전산 확인]';
+    }
+    box.appendChild(t);
+    const b = el('button', '', regQv.busy ? '확인 중…' : '지금 전산 확인');
+    b.disabled = regQv.busy;
+    b.onclick = () => rgQuickVerify(true);
+    box.appendChild(b);
+    container.appendChild(box);
+  }
+
   function rgRenderMissing(container) {
     const m = rgMissing();
     const box = el('div', 'rg-miss' + (m.units ? '' : ' none'));
@@ -3116,7 +3212,7 @@ function __startApp() {
         sec('wait', 'J 체크됨 · 전산 확인 전');
         m.wait.forEach(x => {
           const bad = [x.site.chk].concat(x.units.map(u => u.chk)).some(t => /J 체크됐지만 전산 등록 없음/.test(t || ''));
-          addRow(x, bad ? '' : '다음 전산 확인(05시·13시쯤) 때 반영돼요', '', null,
+          addRow(x, bad ? '' : '전산에 아직 없음 · 방금 등록했으면 몇 분 뒤 [지금 전산 확인]', '', null,
                  bad ? '⚠ 지난 확인 때도 전산에 없었어요 · 등록을 끝까지 했는지 확인' : '');
         });
       }
@@ -3186,6 +3282,7 @@ function __startApp() {
     const list = document.getElementById('list');
     list.innerHTML = '';
     rgRenderPrevMonth(list);  // [v6.2] 지난달 전산 미등록 (있을 때)
+    rgRenderQuick(list);
     rgRenderMissing(list);   // [v5.2] 이번 달 미등록 묶음 (맨 위)
     const head = el('div', 'rg-head');
     renderRegHead(head);
