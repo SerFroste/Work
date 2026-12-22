@@ -560,6 +560,11 @@
     .rg-chip { height: 36px; border: 1px solid #d1d5db; border-radius: 18px; background: #f9fafb; padding: 0 12px; font-size: 13px; color: var(--text); }
     .rg-chip.on { border: 2px solid var(--accent); background: #eff6ff; color: var(--accent); font-weight: 700; }
     .rg-chip:disabled { border-style: dashed; background: #f3f4f6; color: #6b7280; }
+    .rg-pool.tall { min-height: 46vh; }   /* 검색 중에는 결과가 줄어도 창이 내려가지 않게 (키보드에 가림) */
+    .rg-keep { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border: 1px solid #f59e0b; border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 13px; }
+    .rg-keep .t { flex: 1; min-width: 0; }
+    .rg-keep button { flex: 0 0 auto; max-width: 40%; min-height: 40px; padding: 4px 10px; border: 1px solid #d97706; border-radius: 8px; background: #fff; color: #92400e; font-size: 13px; }
+    .rg-pinbox { min-height: 54px; }
     .rg-timeline { display: flex; gap: 8px; align-items: center; }
     .rg-timeline input { flex: 1; height: 46px; font-size: 20px; font-weight: 700; text-align: center; }
     .rg-timeline button { width: 64px; height: 46px; border: 1px solid #d1d5db; border-radius: 10px; background: var(--card); font-size: 14px; flex: 0 0 auto; }
@@ -920,7 +925,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.5] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.6] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -970,7 +975,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.5' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.6' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1218,7 +1223,15 @@ function __startApp() {
   // [서버 호출 도우미] google.script.run 을 쓰기 편하게 감싼 것
   // ============================================================
   function callServer(fnName, ...args) {   // [v7.8] 독립 페이지: google.script.run 대신 fetch (Code.gs doPost)
-    return window.__api(fnName, [teamKey()].concat(args));   // 키 + 고른 팀을 맨 앞에 (예전 google.script.run 과 같게)
+    return window.__api(fnName, [teamKey()].concat(args)).catch(e => { throw netErr(e); });   // 키 + 고른 팀을 맨 앞에 (예전 google.script.run 과 같게)
+  }
+  // 연결이 끊겼을 때 브라우저가 주는 영어 글(사파리 'Load failed' · 크롬 'Failed to fetch')을 우리말로
+  function netErr(e) {
+    const m = String((e && e.message) || e);
+    if (!/load failed|failed to fetch|networkerror|network connection|network error/i.test(m)) return e;
+    const x = new Error('연결이 끊겼어요 (화면 꺼짐·다른 앱·통신) · 다시 해 주세요');
+    x.net = true;
+    return x;
   }
 
 
@@ -2800,8 +2813,10 @@ function __startApp() {
 
   // ---------- 불러오기 ----------
   function loadReg() {
+    const asked = TEAM;
     callServer('getRegisterData')
       .then(data => {
+        if (asked !== TEAM) return;   // 기다리는 사이 다른 조로 바꿈 → 앞 조 답은 버림
         if (reg && reg.team !== data.team) { regQv.text = ''; regQv.bad = false; regQv.autoAt = 0; }   // 다른 조로 바꿈
         reg = data;
         regLoadedAt = Date.now();
@@ -2860,14 +2875,100 @@ function __startApp() {
       });
       regDrafts[k] = { start: start === null ? RG_DEFAULT_START : start, items: items, dirty: false, sub: (rows[0] && rows[0].sub) || '' };   // [v7] 저장된 부점검자
     });
+    // 이 칸을 고치기 시작할 때의 서버 저장 내용 (저장 안 한 칸은 처음 것 그대로)
+    Object.keys(regDrafts).forEach(k => { if (!regDrafts[k].sig) regDrafts[k].sig = rgServerSig(k); });
+    rgKeepRestore();
+    rgKeep();
   }
 
   function rgDraft(d, l) {
     const k = rgKey(d || regDate, l || regLane);
-    if (!regDrafts[k]) regDrafts[k] = { start: RG_DEFAULT_START, items: [], dirty: false };
+    if (!regDrafts[k]) regDrafts[k] = { start: RG_DEFAULT_START, items: [], dirty: false, sig: rgServerSig(k) };
     return regDrafts[k];
   }
   const rgDirtyKeys = () => Object.keys(regDrafts).filter(k => regDrafts[k].dirty);
+
+  // ---------- 저장 안 한 시간표를 이 폰에 임시 보관 ----------
+  //   폰이 뒤에 있던 화면을 스스로 닫으면 저장 안 한 시간표가 사라져서, 바꿀 때마다 보관했다가 다시 열 때 되살림
+  //   사람 이름은 넣지 않고 짧은 부호로만 (되살릴 때 점검자 목록과 맞춰 봄) · 호기는 줄 번호 대신 승강기번호로
+  const RG_KEEP_MS = 3 * 86400000;
+  let regKeepTeam = '';               // 보관한 것을 이미 살펴본 조 (살펴보기 전엔 덮어쓰지 않음)
+  let regKeepNote = '', regKeepAsk = false;
+  const rgKeepKey = () => 'ysd_regKeep:' + (reg.team || 'main');
+  const rgNameCode = n => { let x = 5381; String(n || '').split('').forEach(c => { x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; }); return x.toString(36); };
+  // 그 칸의 서버 저장 내용 (전산 등록이 끝난 호기는 빼고 비교 — 등록만 된 것을 '다른 곳에서 바꿈'으로 보지 않게)
+  const rgServerSig = k => reg.plans.filter(p => rgKey(p.date, p.main) === k)
+    .map(p => [p.id, p.order, p.start, p.end, p.travel, p.pin, p.lunch].join('|')).sort();
+  function rgKeep() {
+    if (!reg || regKeepTeam !== (reg.team || 'main')) return;
+    const keys = rgDirtyKeys();
+    try {
+      if (!keys.length) { localStorage.removeItem(rgKeepKey()); regKeepNote = ''; regKeepAsk = false; return; }
+      localStorage.setItem(rgKeepKey(), JSON.stringify({ at: Date.now(), cells: keys.map(k => {
+        const dr = regDrafts[k], [d, l] = k.split('|');
+        return { d: d, m: rgNameCode(l), s: dr.sub ? rgNameCode(dr.sub) : '', start: dr.start, sig: dr.sig,
+                 items: dr.items.map(it => ({ ids: it.units.map(r => rgUnitByRow[r] ? rgUnitByRow[r].unit.id : ''), travel: it.travel, pin: it.pin, lunchOk: !!it.lunchOk, dur: it.dur })) };
+      }) }));
+    } catch (e) {}
+  }
+  function rgKeepRestore() {
+    const team = reg.team || 'main';
+    if (regKeepTeam === team) return;
+    regKeepTeam = team;
+    regKeepNote = ''; regKeepAsk = false;
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(rgKeepKey()) || 'null'); } catch (e) {}
+    if (!kept || !Array.isArray(kept.cells) || Date.now() - kept.at > RG_KEEP_MS) return;
+    const byId = {};
+    Object.keys(rgUnitByRow).forEach(r => { byId[rgUnitByRow[r].unit.id] = rgUnitByRow[r]; });
+    const live = a => (a || []).filter(x => { const h = byId[x.split('|')[0]]; return h && !h.unit.reg; }).join(';');
+    const back = {}, stale = [];
+    kept.cells.forEach(c => {
+      const main = rgMains().filter(n => rgNameCode(n) === c.m)[0];
+      if (!main || String(c.d).substring(0, 7) !== reg.today.substring(0, 7)) return;
+      const k = rgKey(c.d, main);
+      if (rgDirtyKeys().indexOf(k) !== -1) return;
+      const now = rgServerSig(k);
+      if (c.sig && live(c.sig) !== live(now)) { stale.push(rgMD(c.d)); return; }   // 그 사이 다른 곳에서 저장함 → 저장된 쪽을 씀
+      back[k] = { cell: c, sig: now };
+    });
+    const used = {};   // 되살리지 않는 칸이 이미 쓰는 호기는 두 번 들어가지 않게
+    Object.keys(regDrafts).forEach(k => { if (!back[k]) regDrafts[k].items.forEach(it => it.units.forEach(r => { used[r] = true; })); });
+    const done = [];
+    Object.keys(back).forEach(k => {
+      const c = back[k].cell, items = [];
+      (c.items || []).forEach(o => {
+        const hits = (o.ids || []).map(id => byId[id]).filter(h => h && !h.unit.reg && !used[h.unit.row]);
+        const mine = hits.filter(h => h.site === hits[0].site);
+        if (!mine.length) return;
+        mine.forEach(h => { used[h.unit.row] = true; });
+        items.push({ uid: 'i' + (++regSeq), siteRow: mine[0].site.row, units: mine.map(h => h.unit.row), travel: o.travel, pin: o.pin === undefined ? null : o.pin,
+                     lunchOk: !!o.lunchOk, dur: RG_DURS.indexOf(o.dur) !== -1 ? o.dur : RG_UNIT });
+      });
+      if ((c.items || []).length && !items.length) return;   // 모두 등록됐거나 없어진 호기 → 저장된 쪽 그대로
+      regDrafts[k] = { start: c.start, items: items, dirty: true, sig: back[k].sig, sub: reg.inspectors.filter(n => rgNameCode(n) === c.s)[0] || '' };
+      done.push(rgMD(c.d));
+    });
+    const days = a => a.filter((x, i) => a.indexOf(x) === i).join(' · ');
+    if (done.length) regKeepNote = `저장 안 한 ${days(done)} 시간표를 되살렸어요 · [저장]을 눌러야 들어가요`;
+    if (stale.length) toast(`${days(stale)}은 다른 곳에서 새로 저장돼, 저장 전 시간표는 버렸어요`);
+  }
+  // 되살린 시간표 안내 줄 + [되돌리기] (두 번 눌러야 버림)
+  function rgRenderKeep(container) {
+    if (!regKeepNote || !rgDirtyKeys().length) return;
+    const box = el('div', 'rg-keep');
+    box.appendChild(el('span', 't', regKeepNote));
+    const b = el('button', '', regKeepAsk ? '한 번 더 누르면 버려요' : '되돌리기');
+    b.onclick = () => {
+      if (!regKeepAsk) { regKeepAsk = true; renderReg(); return; }
+      rgDirtyKeys().forEach(k => { delete regDrafts[k]; });
+      rgBuildDrafts();
+      toast('저장된 시간표로 되돌렸어요');
+      renderReg();
+    };
+    box.appendChild(b);
+    container.appendChild(box);
+  }
 
   // 계획에 들어간 호기 행 → 그 칸('날짜|주점검자')
   function rgUsed() {
@@ -3142,7 +3243,18 @@ function __startApp() {
         }
         if (mode === 'reg') renderReg();
       })
-      .catch(err => { regQv.busy = false; regQv.bad = true; regQv.text = '바로 확인을 못 했어요: ' + err.message; if (mode === 'reg') renderReg(); });
+      .catch(err => {
+        regQv.busy = false;
+        if (!reg || reg.team !== team) return;
+        regQv.bad = true;
+        regQv.autoAt = Date.now();   // 안내가 저절로 확인에 바로 덮이지 않게
+        regQv.text = err.net ? '연결이 끊겨 확인을 끝내지 못했어요 (화면 꺼짐·다른 앱·통신) · [지금 전산 확인]을 다시 눌러 주세요' : '바로 확인을 못 했어요: ' + err.message;
+        if (sum.found.length) {   // 끊기기 전에 찾은 것은 시트에 이미 적혀 있어 화면만 새로
+          regQv.text += ` · <b>그 전에 ${sum.found.length}대 등록 확인</b>`;
+          if (!rgDirtyKeys().length) loadReg();
+        }
+        if (mode === 'reg') renderReg();
+      });
   }
   // 등록 화면 맨 위 한 줄: 전산 확인 기준 시각 + [지금 전산 확인]
   function rgRenderQuick(container) {
@@ -3305,8 +3417,10 @@ function __startApp() {
   // ---------- 그리기: 시간표 ----------
   function renderReg() {
     if (!reg) return;
+    rgKeep();
     const list = document.getElementById('list');
     list.innerHTML = '';
+    rgRenderKeep(list);
     rgRenderPrevMonth(list);  // [v6.2] 지난달 전산 미등록 (있을 때)
     rgRenderQuick(list);
     rgRenderMissing(list);   // [v5.2] 이번 달 미등록 묶음 (맨 위)
@@ -3629,7 +3743,8 @@ function __startApp() {
     const allBtn = el('button', 'rg-wide' + (st.all ? ' on' : ''), st.all ? '점검 체크 안 된 현장도 보는 중' : '점검 체크(B열)된 현장만 보는 중 · 눌러서 전부 보기');
     allBtn.onclick = () => { st.all = !st.all; renderRegSheet(); };
     box.appendChild(allBtn);
-    const pool = el('div', 'rg-pool');
+    const pool = el('div', 'rg-pool' + (st.tall ? ' tall' : ''));
+    q.onfocus = () => { st.tall = true; pool.classList.add('tall'); };
     box.appendChild(pool);
     const actions = el('div', 'sheet-actions');
     const close = el('button', '', '닫기');
@@ -3676,38 +3791,56 @@ function __startApp() {
     drawPool();
   }
 
+  // 시각 입력 칸 — 고르는 도중에도 값이 바뀔 때마다 change 가 오는 폰(아이폰)이 있어서, 고르는 동안 칸을 새로 만들지 않음
+  //   onPick(분): 바뀔 때마다 · get(): 실제로 들어간 시각 → 칸을 벗어나면 그 값으로 맞춤
+  function rgTimeInput(label, get, onPick, onLeave) {
+    const inp = el('input');
+    inp.type = 'time'; inp.step = 300; inp.value = rgFmt(get());
+    inp.setAttribute('aria-label', label + ' 직접 입력');
+    inp.onchange = () => { const v = rgParse(inp.value); if (v !== null) onPick(v); };
+    inp.onblur = () => { if (onLeave) onLeave(); const t = rgFmt(get()); if (inp.value !== t) inp.value = t; };
+    return inp;
+  }
+
   function rgSheetTime(box, st) {
     const f = rgFindItem(st.uid);
     if (!f) { closeRegSheet(); return; }
     const it = f.item;
     const site = rgSiteByRow[it.siteRow];
     const [fd, fl] = f.key.split('|');
-    const seg = rgSchedule(fd, fl).segs.filter(x => x.item === it && x.first)[0];
-    const cur = seg ? seg.start : rgDraft(fd, fl).start;
+    const cur = () => {
+      const seg = rgSchedule(fd, fl).segs.filter(x => x.item === it && x.first)[0];
+      return seg ? seg.start : rgDraft(fd, fl).start;
+    };
     const change = fn => { fn(); f.draft.dirty = true; renderReg(); renderRegSheet(); };
-    const setPin = m => change(() => { it.pin = Math.max(360, Math.min(1200, m)); });
+    const clamp = m => Math.max(360, Math.min(1200, m));
+    const setPin = m => change(() => { it.pin = clamp(m); });
 
     box.appendChild(el('h2', '', site.name));
     box.appendChild(el('div', 'rg-sub', '시작 시각'));
     const line = el('div', 'rg-timeline');
-    const m5 = el('button', '', '−5분'); m5.onclick = () => setPin(cur - 5);
-    const inp = el('input'); inp.type = 'time'; inp.value = rgFmt(cur); inp.step = 300;
-    inp.setAttribute('aria-label', '시작 시각 직접 입력');
-    inp.onchange = () => { const v = rgParse(inp.value); if (v !== null) setPin(v); };
-    const p5 = el('button', '', '+5분'); p5.onclick = () => setPin(cur + 5);
+    const m5 = el('button', '', '−5분'); m5.onclick = () => setPin(cur() - 5);
+    const pinBox = el('div', 'rg-pinbox');
+    const inp = rgTimeInput('시작 시각', cur, v => { it.pin = clamp(v); f.draft.dirty = true; renderReg(); drawPin(); });
+    const p5 = el('button', '', '+5분'); p5.onclick = () => setPin(cur() + 5);
     line.appendChild(m5); line.appendChild(inp); line.appendChild(p5);
     box.appendChild(line);
     const quick = el('div', 'rg-chips');
     quick.style.marginTop = '8px';
     RG_QUICK.forEach(v => { const c = el('button', 'rg-chip', v); c.onclick = () => setPin(rgParse(v)); quick.appendChild(c); });
     box.appendChild(quick);
-    if (it.pin !== null) {
-      const un = el('button', 'rg-wide', '이 시간에 고정됨 · 눌러서 자동 배치로 되돌리기');
-      un.onclick = () => change(() => { it.pin = null; });
-      box.appendChild(un);
-    } else {
-      box.appendChild(el('div', 'rg-info', '지금은 자동 배치예요. 시간을 바꾸면 그 시간에 고정되고, 뒤 현장은 알아서 밀려요.'));
-    }
+    const drawPin = () => {
+      pinBox.innerHTML = '';
+      if (it.pin !== null) {
+        const un = el('button', 'rg-wide', '이 시간에 고정됨 · 눌러서 자동 배치로 되돌리기');
+        un.onclick = () => change(() => { it.pin = null; });
+        pinBox.appendChild(un);
+      } else {
+        pinBox.appendChild(el('div', 'rg-info', '지금은 자동 배치예요. 시간을 바꾸면 그 시간에 고정되고, 뒤 현장은 알아서 밀려요.'));
+      }
+    };
+    drawPin();
+    box.appendChild(pinBox);
     const lunch = el('button', 'rg-wide' + (it.lunchOk ? ' on' : ''), it.lunchOk ? '점심시간에도 넣기 켜짐 (이 현장만)' : '점심시간에도 넣기 꺼짐 (이 현장만)');
     lunch.onclick = () => change(() => { it.lunchOk = !it.lunchOk; });
     box.appendChild(lunch);
@@ -3805,42 +3938,57 @@ function __startApp() {
   // [v7.5] 대당 점검시간 고르기 (그 현장만 · 다음에 넣는 현장 기본값으로 기억)
   // 점심시간 창 — 켜기/끄기 · 시작·끝 시각 (이 폰이 기억, 바뀌면 계획 시각이 다시 계산되니 [저장] 필요)
   function rgSheetLunch(box) {
-    const apply = (on, a, b) => {
-      if (!rgLunchOk(a, b)) { toast('점심은 10:00~15:00 안에서 30분~3시간으로 골라 주세요'); return; }
+    const RULE = '점심은 10:00~15:00 안에서 30분~3시간으로 골라 주세요';
+    const inputs = [];
+    let bad = false;     // 직접 고른 시각이 범위를 벗어남 (들어가지 않은 상태)
+    // 창을 새로 만들지 않고 글자·색만 맞춤 (시각을 고르는 중인 칸 keep 은 건드리지 않음)
+    const sync = keep => {
+      onBtn.className = 'rg-wide' + (regLunchSkip ? ' on' : '');
+      onBtn.textContent = regLunchSkip ? '점심 비우기 켜짐 · 눌러서 끄기' : '점심 비우기 꺼짐 · 눌러서 켜기';
+      inputs.forEach(x => { if (x.inp !== keep) x.inp.value = rgFmt(x.get()); });
+      chipEls.forEach(x => { x.b.className = 'rg-chip' + (regLunchSkip && x.from === RG_LUNCH_FROM && x.to === RG_LUNCH_TO ? ' on' : ''); });
+      note.textContent = bad ? `${RULE} · 지금은 ${rgFmt(RG_LUNCH_FROM)}~${rgFmt(RG_LUNCH_TO)} 그대로예요` : '';
+    };
+    const apply = (on, a, b, keep) => {
+      bad = !rgLunchOk(a, b);
+      if (bad) { if (!keep) { bad = false; toast(RULE); } sync(keep); return; }
       const changed = on !== regLunchSkip || a !== RG_LUNCH_FROM || b !== RG_LUNCH_TO;
       regLunchSkip = on; RG_LUNCH_FROM = a; RG_LUNCH_TO = b;
       savePref('ysd_regLunch', on);
       savePref('ysd_regLunchTime', rgFmt(a) + '-' + rgFmt(b));
       if (changed) Object.keys(regDrafts).forEach(k => { if (regDrafts[k].items.length) regDrafts[k].dirty = true; });
-      renderReg(); renderRegSheet();
+      renderReg(); sync(keep);
     };
     box.appendChild(el('h2', '', '점심시간'));
     box.appendChild(el('div', 'rg-sub', '이 사이에는 현장 점검을 시작하지 않아요 · 이 폰이 기억해요'));
-    const onBtn = el('button', 'rg-wide' + (regLunchSkip ? ' on' : ''), regLunchSkip ? '점심 비우기 켜짐 · 눌러서 끄기' : '점심 비우기 꺼짐 · 눌러서 켜기');
+    const onBtn = el('button', 'rg-wide');
     onBtn.onclick = () => apply(!regLunchSkip, RG_LUNCH_FROM, RG_LUNCH_TO);
     box.appendChild(onBtn);
-    const row = (label, cur, set) => {
+    const row = (label, get, set) => {
       box.appendChild(el('div', 'rg-sub', label));
       const line = el('div', 'rg-timeline');
-      const m = el('button', '', '−10분'); m.onclick = () => set(cur - 10);
-      const inp = el('input'); inp.type = 'time'; inp.value = rgFmt(cur); inp.step = 300;
-      inp.setAttribute('aria-label', label + ' 직접 입력');
-      inp.onchange = () => { const v = rgParse(inp.value); if (v !== null) set(Math.round(v / 5) * 5); };
-      const p = el('button', '', '+10분'); p.onclick = () => set(cur + 10);
+      const m = el('button', '', '−10분'); m.onclick = () => set(get() - 10);
+      const inp = rgTimeInput(label, get, v => set(Math.round(v / 5) * 5, inp), () => { if (bad) { bad = false; note.textContent = ''; toast(RULE); } });
+      const p = el('button', '', '+10분'); p.onclick = () => set(get() + 10);
+      inputs.push({ inp: inp, get: get });
       line.appendChild(m); line.appendChild(inp); line.appendChild(p);
       box.appendChild(line);
     };
-    row('시작', RG_LUNCH_FROM, v => apply(true, v, RG_LUNCH_TO));
-    row('끝 (이 시각부터 다시 시작)', RG_LUNCH_TO, v => apply(true, RG_LUNCH_FROM, v));
+    row('시작', () => RG_LUNCH_FROM, (v, keep) => apply(true, v, RG_LUNCH_TO, keep));
+    row('끝 (이 시각부터 다시 시작)', () => RG_LUNCH_TO, (v, keep) => apply(true, RG_LUNCH_FROM, v, keep));
+    const note = el('div', 'rg-info');
+    note.style.color = '#b45309';
+    box.appendChild(note);
     const chips = el('div', 'rg-chips');
     chips.style.marginTop = '10px';
-    RG_LUNCH_PRESETS.forEach(([a, b]) => {
-      const on = regLunchSkip && a === RG_LUNCH_FROM && b === RG_LUNCH_TO;
-      const c = el('button', 'rg-chip' + (on ? ' on' : ''), `${rgFmt(a)}~${rgFmt(b)}`);
+    const chipEls = RG_LUNCH_PRESETS.map(([a, b]) => {
+      const c = el('button', 'rg-chip', `${rgFmt(a)}~${rgFmt(b)}`);
       c.onclick = () => apply(true, a, b);
       chips.appendChild(c);
+      return { b: c, from: a, to: b };
     });
     box.appendChild(chips);
+    sync();
     box.appendChild(el('div', 'rg-info', '바꾸면 계획 시각이 다시 맞춰져요 → 아래 [저장]을 눌러야 등록 계획에 들어가요'));
     const actions = el('div', 'sheet-actions');
     const close = el('button', '', '닫기');
@@ -3896,13 +4044,14 @@ function __startApp() {
     return callServer('saveRegisterPlans', { plans: plans })   // [v8.9] 돌려줌 → [전산 등록]이 저장 끝을 기다림
       .then(res => {
         if (res.ok) {
-          keys.forEach(k => { if (regDrafts[k]) regDrafts[k].dirty = false; });
+          keys.forEach(k => { if (regDrafts[k]) { regDrafts[k].dirty = false; regDrafts[k].sig = null; } });   // sig 는 다시 불러올 때 새로
+          rgKeep();
           toast(`저장했어요 · ${res.saved}대` + (res.iChanged ? ` · I열 ${res.iChanged}칸` : ''));
           loadReg();
           return true;
         } else {
           toast(res.message);
-          if (res.stale) { Object.keys(regDrafts).forEach(k => { delete regDrafts[k]; }); loadReg(); }
+          if (res.stale) { Object.keys(regDrafts).forEach(k => { delete regDrafts[k]; }); rgKeep(); loadReg(); }
         }
       })
       .catch(err => toast('저장 실패: ' + err.message))
@@ -4942,6 +5091,7 @@ function __startApp() {
     sites = []; lastSummary = []; lastLoadedAt = 0; insp = null; inspLoadedAt = 0;
     reg = null; regLoadedAt = 0; cal = null; calLoadedAt = 0;
     Object.keys(regDrafts).forEach(k => delete regDrafts[k]);
+    regKeepTeam = ''; regKeepNote = '';
     fromCache.check = 0; fromCache.insp = 0;
     if (alerts && alerts.teams && alerts.teams.some(t => t.id === id)) { alertTeam = id; savePref('ysd_alertTeam', id); }
     toast(teamName() + ' 팀으로 바꿨어요');
