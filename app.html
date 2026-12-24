@@ -925,7 +925,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.6] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.7] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -975,7 +975,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.6' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.7' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2352,6 +2352,14 @@ function __startApp() {
     return '';
   }
 
+  // 화면에 보일 검사준비 글 — 검사 날짜가 잡혔으면 '예상 1월 초' 는 뺌 (확정 날짜는 옆에 '예정 1/6' 으로 따로 나옴)
+  //   잡힌 날짜 = N열을 날짜로 읽을 수 있고 최근 검사일보다 뒤 (끝난 검사의 날짜가 남아 있으면 다음 주기 예상은 그대로 보임)
+  function inspPrepText(it) {
+    const t = it.prep || '';
+    const p = parsePlan(it.plan);
+    return p && (!it.lastDate || p.date > it.lastDate) ? t.replace(/\s*·\s*예상\s[^·]*$/, '') : t;
+  }
+
   function pad2(n) { return ('0' + n).slice(-2); }
   const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -2536,12 +2544,16 @@ function __startApp() {
     body.appendChild(nameNode('div', 'name', g.parentName || '(이름 없음)'));   // [v8.5]
     const meta = el('div', 'meta');
     meta.appendChild(el('span', '', g.items.length + '대'));
-    const preps = Array.from(new Set(g.items.map(it => it.prep).filter(Boolean)));
+    const preps = Array.from(new Set(g.items.map(inspPrepText).filter(Boolean)));
     if (preps.length === 1) meta.appendChild(el('span', 'prep-text', preps[0]));
     const defectCount = g.items.filter(it => it.defect).length;
     if (defectCount) meta.appendChild(el('span', 'defect-count', '지적 ' + defectCount + '대'));
     const plans = Array.from(new Set(g.items.map(it => it.plan).filter(Boolean)));
     if (plans.length === 1) meta.appendChild(planBadge(plans[0]));
+    else if (plans.length > 1) {   // 호기마다 날짜가 다르면 처음~끝 날짜 (호기를 접어 둬도 보이게)
+      const days = plans.map(parsePlan).filter(Boolean).sort((a, b) => a.key.localeCompare(b.key)).map(p => p.label.split(' ')[0]);
+      if (days.length) meta.appendChild(el('span', 'plan-badge', '예정 ' + days[0] + (days[days.length - 1] !== days[0] ? ' ~ ' + days[days.length - 1] : '')));
+    }
     body.appendChild(meta);
     head.appendChild(body);
 
@@ -2584,7 +2596,7 @@ function __startApp() {
     body.appendChild(line1);
 
     const line2 = el('div', 'meta');
-    if (it.prep) line2.appendChild(el('span', 'prep-text', it.prep));
+    if (it.prep) line2.appendChild(el('span', 'prep-text', inspPrepText(it)));
     if (it.plan) line2.appendChild(planBadge(it.plan));
     if (line2.childNodes.length) body.appendChild(line2);
     const cyc = cycleBox([it]);   // [v8.3] 검사 주기
