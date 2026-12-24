@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.1
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.1 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9.2
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.2 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/SelChkElvtrTargetL.do*
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/selfCheckConfirm.do*
 // @match        https://www.elevator.go.kr/mng/MainPage.do*
@@ -36,6 +36,7 @@
  *     → 키가 샜다고 보이면 시트에서 연결 코드를 새로 만들면 예전 키는 바로 막힘
  *   - 받는 요청은 bridge.js 와 같은 것만: task · queue · done · config · conns · verify
  *   - PC 확장이 이미 깔린 화면(data-eap-bridge)이면 아무것도 안 함
+ *   - 등록관리 화면에서 검사일정·지적 내용을 뒤에서 받아 웹앱 서버로 보냄 (맨 아래 '검사일정 같이 받기') — 연결 코드의 키를 본문에 실어 본인 확인
  * [v7.9 2026-12-16] 웹앱 [등록] → [전산 등록 시작] 이어 받기 (맨 아래 '웹앱에서 넘어온 요청')
  *   - 웹앱이 국가승강기정보센터를 주소 끝 #eapgo=…&m=수동/자동&d=날짜[&p=연결표] 로 엶 (키·연결 코드는 주소에 없음)
  *   - p(연결표) = 웹앱 서버가 10분 동안만 받아 주는 무작위 글자 → 웹앱 서버에 물어 그 조 연결 코드를 받아 저장 (처음 쓰는 폰도 붙여넣기 없음)
@@ -56,7 +57,7 @@
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.1";
+    var VER = "7.9.2";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -302,12 +303,13 @@
         return { m: q.m === 'auto' ? 'auto' : 'manual', d: /^\d{4}-\d{2}-\d{2}$/.test(q.d || '') ? q.d : '',
                  p: /^[A-Za-z0-9]{16,64}$/.test(q.p || '') ? q.p : '', at: Date.now(), nav: 0 };
     }
-    function postExec(fn, args) {
+    function postExec(fn, args, wait) {
         return new Promise(function (ok, fail) {
-            var done = false;
-            var tm = setTimeout(function () { if (!done) { done = true; fail(new Error('웹앱 답이 너무 늦어요')); } }, 30000);
+            var done = false, body = JSON.stringify({ fn: fn, args: args });
+            var tm = setTimeout(function () { if (!done) { done = true; fail(new Error('웹앱 답이 너무 늦어요')); } }, wait || 30000);
             _fetch(EXEC, { method: 'POST', redirect: 'follow', credentials: 'omit', cache: 'no-store',
-                           headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+                           headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body,
+                           keepalive: unescape(encodeURIComponent(body)).length < 60000 })   // 보내는 중에 화면을 닫아도 끝까지 감 (브라우저 한도 64KB)
                 .then(function (r) { return r.text(); })
                 .then(function (t) { if (done) return; done = true; clearTimeout(tm); try { ok(JSON.parse(t)); } catch (e) { fail(new Error('웹앱 답이 이상해요')); } },
                       function () { if (done) return; done = true; clearTimeout(tm); fail(new Error('웹앱에 연결하지 못했어요 (인터넷 연결 확인)')); });
@@ -385,6 +387,165 @@
     if (LIST_PAGE && !IN_FRAME) setupFrame();
 
     // ============================================================
+    // 검사일정 같이 받기 — 전산 등록하러 로그인한 김에 뒤에서 조용히 (안내 창 없음 · 실패해도 등록에는 영향 없음)
+    //   1) 웹앱 서버에 "받을 차례인지" 물음 (PC 나 다른 폰이 최근 받았으면 여기서 끝 — 사이트를 조회하지 않음)
+    //   2) 사이트 '검사일정 캘린더' 자료를 받음 (PC 확장 fastjob.js 와 같은 코드) — 등록 중에는 한 번에 하나씩 쉬어 가며
+    //   3) 우리 시트에 있는 승강기 것만 웹앱 서버로 보냄 → 서버가 모든 조 시트에 나눠 저장
+    //   · 받는 도중 화면이 새로 열리면 이 탭 저장소에 둔 날짜부터 이어 받음 (필요한 칸만 둠 · 사이트 열쇠와 업체 코드는 두지 않음)
+    //   · 전부 받았을 때만 보냄 (일부만 보내면 시트의 지난 일정이 지워짐)
+    // ============================================================
+    var SCHED_WAIT = 8000, SCHED_ASK_GAP = 60 * 60000, SCHED_JOB_MS = 30 * 60000, SCHED_DEF_MAX = 10, K_SCHED = 'EAP_PHONE_SCHED_JOB';
+    if (LIST_PAGE && !IN_FRAME) setTimeout(function () { schedRun().catch(function (e) { logErr('검사일정', e && e.message); }); }, SCHED_WAIT);
+    function schedBusy() {   // 등록 창이 열려 있거나 대기열이 도는 중
+        try { if (document.querySelector('[data-eap-frame]')) return true; } catch (e) {}
+        try { return (JSON.parse(sessionStorage.getItem('EAP_RUN') || 'null') || {}).state === 'running'; } catch (e) { return false; }
+    }
+    async function schedRun() {
+        var conns = await getConns();
+        if (!conns.length) return;
+        var J = null;
+        try { J = JSON.parse(sessionStorage.getItem(K_SCHED) || 'null'); } catch (e) {}
+        if (!J || !J.ids || !J.got || !(Date.now() - J.at < SCHED_JOB_MS) || J.tries >= 3) {
+            J = null; sessionStorage.removeItem(K_SCHED);
+            if (Date.now() - Number(await getVal('SCHED_ASK', 0)) < SCHED_ASK_GAP) return;
+            await setVal('SCHED_ASK', Date.now());
+            for (var i = 0; i < conns.length && !J; i++) {
+                var a = await postExec('__eapSchedAsk', [conns[i].k]);
+                if (a && a.ok && a.data) { if (!a.data.due) return; J = { at: Date.now(), c: conns[i].id, ids: a.data.ids || [], got: {}, tries: 0 }; }
+            }
+            if (!J) return;
+        }
+        var conn = conns.filter(function (c) { return c.id === J.c; })[0];
+        if (!conn) return;
+        J.tries++;
+        var F = schedSite(J), ctx = await F.ctx();
+        if (!ctx) return;
+        var got = await F.collect(ctx);
+        if (!got.rows.length) throw new Error('받은 일정이 없어요');
+        var r = await postExec('__eapSchedSave', [conn.k, { rows: got.rows }], 150000);
+        sessionStorage.removeItem(K_SCHED);
+        if (!(r && r.ok && r.data)) throw new Error((r && r.error) || '저장하지 못했어요');
+        // 곧 검사받을 승강기의 지적 내용 (시정권고 글까지) — 이번에 관리번호를 알게 된 것만 조금씩
+        var list = (r.data.defs || []).filter(function (d) { return got.mg[d.id]; }).slice(0, SCHED_DEF_MAX), out = [];
+        for (var n = 0; n < list.length; n++) {
+            try {
+                var d = await F.def(ctx, list[n], got.mg[list[n].id]);
+                if (d.status === 'ok' || d.status === 'none') { d.t = list[n].t; d.items = d.items.slice(0, 30); out.push(d); }
+            } catch (e) {}   // 못 읽은 것은 안 보냄 → 다음에 다시
+        }
+        if (out.length) await postExec('__eapDefSave', [conn.k, { results: out }], 90000);
+    }
+    function schedSite(J) {
+        var fetch = _fetch, chain = Promise.resolve(), mine = {};
+        J.ids.forEach(function (id) { mine[id] = 1; });
+        // ---- fastjob.js 에서 그대로 가져옴 (build_userscript.py) ----
+        var FJ_URL = 'https://data.koelsa.or.kr/opensql/opensql';
+        function fjSleep(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+        
+        function fjStr(v, n) { return String(v === undefined || v === null ? '' : v).replace(/<[^>]*>/g, ' ').replace(/[\r\n\t]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
+        
+        function fjKstToday() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }); }
+        
+        async function fjCallRaw(ctx, svc, cond) {
+            var lastErr = null;
+            for (var t = 0; t < 2; t++) {
+                try {
+                    var r = await fetch(FJ_URL, {
+                        method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                        body: JSON.stringify({ Cmd: 'E', AuthToken: ctx.token, SvcID: svc, ds_cond: cond, person_no: '' })
+                    });
+                    if (!r.ok) throw new Error('데이터 서버 HTTP ' + r.status);
+                    var j = await r.json();
+                    if (String(j.ErrorCode) !== '0') throw new Error('데이터 서버 오류 ' + fjStr(j.ErrorCode, 8) + ' ' + fjStr(j.ErrorMsg, 40));
+                    return Array.isArray(j.ds_list) ? j.ds_list : [];
+                } catch (e) { lastErr = e; await fjSleep(600); }
+            }
+            throw lastErr;
+        }
+        
+        async function fjCollectCal(ctx) {
+            var t0 = Date.now();
+            var today = fjKstToday(), y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
+            var dates = [], months = [];
+            for (var k = 0; k <= 3; k++) {   // 이번 달 + 다음 3달
+                var yy = y + Math.floor((m - 1 + k) / 12), mm = ((m - 1 + k) % 12) + 1;
+                var ym = String(yy) + (mm < 10 ? '0' : '') + mm;
+                months.push(ym);
+                var L = await fjCall(ctx, 'ElvtrSch5', { mnt_cp: ctx.companyCd, schFixDiv: '', sch_mm: (mm < 10 ? '0' : '') + mm, sch_yy: String(yy) });
+                L.forEach(function (x) { var d = String(x.ASIGN_DE || ''); if (/^\d{8}$/.test(d) && Number(x.PLAN_CNT) > 0 && dates.indexOf(d) === -1) dates.push(d); });
+            }
+            dates.sort();
+            var rows = [], mg = {};
+            var lists = await fjPool(dates, 4, function (d) { return fjCall(ctx, 'ElvtrSch6', { companyCd: ctx.companyCd, schFixDiv: '', sch_dd: d }); });
+            lists.forEach(function (L) {
+                (L || []).forEach(function (x) {
+                    var id = fjStr(x.UNIQUE_NO, 7), de = fjStr(x.ASIGN_DE, 8);
+                    if (!/^\d{7}$/.test(id) || !/^\d{8}$/.test(de)) return;
+                    var tm = fjStr(x.ARRIVAL_TIME, 5);
+                    rows.push({ id: id, date: de.slice(0, 4) + '-' + de.slice(4, 6) + '-' + de.slice(6, 8), time: /^\d{1,2}:\d{2}$/.test(tm) ? ('0' + tm).slice(-5) : '',
+                                kind: fjStr(x.INSPCT_KIND_CD, 10), inst: fjStr(x.INSPCT_INSTT_CD, 30), bld: fjStr(x.BULD_NM, 40), fix: fjStr(x.SCH_FIX_DIV, 6) });
+                    var a = [fjStr(x.BULD_MGT_NO1, 3), fjStr(x.BULD_MGT_NO2, 4), fjStr(x.ELVTR_MGT_NO1, 3), fjStr(x.ELVTR_MGT_NO2, 5)];
+                    if (/^\d{3}$/.test(a[0]) && /^\d{4}$/.test(a[1]) && /^\d{3}$/.test(a[2]) && /^\d{5}$/.test(a[3])) mg[id] = a;
+                });
+            });
+            return { rows: rows, dates: dates.length, months: months, mg: mg, secs: Math.round((Date.now() - t0) / 1000) };
+        }
+        
+        async function fjOneDef(ctx, t, mg) {
+            var r = { id: t.id, date: t.date, result: t.result || '', inst: '', status: 'fail', items: [] };
+            var cond = { buld_mgt_no1: mg[0], buld_mgt_no2: mg[1], elevatorNo: t.id, elvtrMgtNo1: mg[2], elvtrMgtNo2: mg[3], elvtr_mgt_no1: mg[2], elvtr_mgt_no2: mg[3], nationFlag: '1' };
+            var hist = await fjCall(ctx, 'inspctHist', cond);
+            var rows = hist.filter(function (x) { return fjStr(x.INSPCT_DT, 10) === t.date; });
+            // [v7.6] 현장시정 합격: 사이트 자료에서 합격 + 결과코드 30(또는 조건구분 02) = 부적합을 현장에서 바로 고친 합격
+            //        (깨끗한 합격은 결과코드 10 — 시정권고만 있음 → 읽지 않고 '없음'). ADVICE_CNT 가 0 인 현장시정 합격도 있어서 코드로 봄
+            var siteFix = function (x) { return String(x.INSPCT_RESULT_CD) === '30' || String(x.CNDL_RESULT_DIV) === '02'; };
+            var isPass = /^합격/.test(t.result || '');
+            var row = isPass ? rows.filter(siteFix)[0]
+                             : rows.filter(function (x) { return Number(x.ADVICE_CNT) > 0 || siteFix(x); })[0];
+            if (!row) { r.status = 'none'; return r; }
+            r.inst = fjStr(row.INSPCT_INSTT, 30);
+            var f = await fjCall(ctx, 'inspctFail', { elvtr_mgt_no1: mg[2], elvtr_mgt_no2: mg[3], inspct_instt_cd: row.INSPCT_INSTT_CD, inspct_odr: row.INSPCT_ODR, recptn_de: row.RECPTN_DE, recptn_no: row.RECPTN_NO });
+            r.items = f.map(function (x) { return { kind: fjStr(x.DISP_WORDS || x.DISP_GUBUN, 10), desc: fjStr(x.FAIL_DESC, 200), opinion: fjStr(x.FAIL_DESC_INSPECTOR, 200) }; }).filter(function (x) { return x.desc; });
+            r.status = r.items.length ? 'ok' : 'none';
+            return r;
+        }
+        var KEEP = { ElvtrSch5: ['ASIGN_DE', 'PLAN_CNT'],
+                     ElvtrSch6: ['UNIQUE_NO', 'ASIGN_DE', 'ARRIVAL_TIME', 'INSPCT_KIND_CD', 'INSPCT_INSTT_CD', 'BULD_NM', 'SCH_FIX_DIV', 'BULD_MGT_NO1', 'BULD_MGT_NO2', 'ELVTR_MGT_NO1', 'ELVTR_MGT_NO2'] };
+        async function fjCall(ctx, svc, cond) {
+            var keep = KEEP[svc], key = svc + '|' + (cond.sch_dd || cond.sch_yy + cond.sch_mm);
+            if (keep && J.got[key]) return J.got[key];
+            if (schedBusy()) { var p = chain.then(function () { return fjSleep(800); }); chain = p; await p; }
+            var L = await fjCallRaw(ctx, svc, cond);
+            if (!keep) return L;
+            if (svc === 'ElvtrSch6') L = L.filter(function (x) { return mine[fjStr(x.UNIQUE_NO, 7)]; });
+            L = L.map(function (x) { var o = {}; keep.forEach(function (k) { if (x[k] !== undefined && x[k] !== null) o[k] = x[k]; }); return o; });
+            J.got[key] = L;
+            try { sessionStorage.setItem(K_SCHED, JSON.stringify(J)); } catch (e) {}
+            return L;
+        }
+        async function fjPool(items, n, fn) {   // 폰은 한 번에 두 개까지만
+            var out = new Array(items.length), next = 0;
+            async function lane() { while (next < items.length) { var i = next++; out[i] = await fn(items[i], i); } }
+            await Promise.all([lane(), lane()]);
+            return out;
+        }
+        return {
+            // 사이트 공개 스크립트의 데이터 열쇠와 화면의 유지관리업체 코드 — 이번에만 쓰고 저장하거나 보내지 않음
+            ctx: async function () {
+                var js = await (await fetch('/js/elev/fsp.js', { credentials: 'same-origin' })).text();
+                var tk = (js.match(/AuthToken\s*:\s*"([0-9a-f]+)"/) || [])[1];
+                var el = document.getElementById('companyCd'), cc = el ? String(el.value || '') : '';
+                if (!/^\d{9}$/.test(cc)) {
+                    var h = await (await fetch('/mng/MainPage.do', { credentials: 'same-origin' })).text();
+                    cc = (h.match(/id="companyCd"[^>]*value='(\d{9})'/) || [])[1] || '';
+                }
+                return tk && cc ? { token: tk, companyCd: cc } : null;
+            },
+            collect: fjCollectCal, def: fjOneDef
+        };
+    }
+
+    // ============================================================
     // 등록 창을 새 탭(팝업) 대신 이 화면 안 창(iframe)으로 — 폰 브라우저는 사람이 누르지 않은 순간의 팝업을 막고,
     //   새 탭으로 가면 목록 화면이 뒤로 가서 멈추기 쉬움. 국가승강기정보센터는 같은 사이트 안 창을 허용함(X-Frame-Options SAMEORIGIN)
     //   · 사이트가 window.open(주소, 이름) 으로 열든, 이름만 연 뒤 form 을 그 이름으로 보내든 같은 이름의 안 창이 받음
@@ -444,7 +605,7 @@
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.1) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.2) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
