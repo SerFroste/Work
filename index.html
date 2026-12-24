@@ -805,6 +805,7 @@
 
     /* [v6.2] 보관한 정보를 보여 주는 동안 맨 위 안내 */
     #refreshBtn.busy { opacity: .45; }
+    .note-wait { font-size: 0.8rem; color: var(--muted); opacity: .7; }
     /* [v6.2] [검사] 거르기 버튼 두 줄 (위: 준비 대상·지적·전체 / 아래: 달) */
     .summary.insp-chips { flex-wrap: wrap; overflow-x: visible; }
     .summary.insp-chips .chip { flex: 1 1 0; min-width: 0; }
@@ -924,7 +925,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.8] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.8.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -975,7 +976,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.8' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.8.1' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1599,7 +1600,7 @@ function __startApp() {
       // [v2] 촘촘히 보기에서는 비고가 한 줄로 줄어 있음 → 누르면 전체 펼침/접기
       note.onclick = () => { if (compact) note.classList.toggle('expanded'); };
       body.appendChild(note);
-    }
+    } else if (item.noteWait) body.appendChild(el('div', 'note-wait', '비고 불러오는 중…'));   // 비고는 폰에 보관하지 않아 새 목록이 와야 보임
     row.appendChild(body);
 
     // (3) 수정 버튼 — [v2] 촘촘히 보기에서는 자리를 덜 차지하게 연필 모양
@@ -4890,7 +4891,8 @@ function __startApp() {
     } catch (e) { return null; }
   }
   function cacheStripNotes(list) {
-    return (list || []).map(s => Object.assign({}, s, { note: '', units: (s.units || []).map(u => Object.assign({}, u, { note: '' })) }));
+    return (list || []).map(s => Object.assign({}, s, { note: '', noteWait: !!(s.note || s.noteWait),
+      units: (s.units || []).map(u => Object.assign({}, u, { note: '', noteWait: !!(u.note || u.noteWait) })) }));
   }
   function sameMonth(at) {
     const a = new Date(at), b = new Date();
