@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.2
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.2 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9.3
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.3 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/SelChkElvtrTargetL.do*
 // @match        https://www.elevator.go.kr/mng/chk/chkmng/selfCheckConfirm.do*
 // @match        https://www.elevator.go.kr/mng/MainPage.do*
@@ -57,7 +57,7 @@
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.2";
+    var VER = "7.9.3";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -383,6 +383,10 @@
         })();
     }
 
+    // 검사일정 같이 받기 (아래 schedRun) — 등록관리 화면과, 로그인하면 처음 나오는 화면에서
+    var SCHED_WAIT = 8000, SCHED_ASK_GAP = 30 * 60000, SCHED_JOB_MS = 30 * 60000, SCHED_DEF_MAX = 10, K_SCHED = 'EAP_PHONE_SCHED_JOB';
+    if ((LIST_PAGE || /\/mng\/MainPage\.do$/.test(location.pathname)) && !IN_FRAME) setTimeout(function () { schedRun().catch(function (e) { logErr('검사일정', e && e.message); }); }, SCHED_WAIT);
+
     if (!REG_PAGE) return;   // 등록관리·등록 창이 아니면 대기 창(content.js)은 안 띄움
     if (LIST_PAGE && !IN_FRAME) setupFrame();
 
@@ -394,8 +398,6 @@
     //   · 받는 도중 화면이 새로 열리면 이 탭 저장소에 둔 날짜부터 이어 받음 (필요한 칸만 둠 · 사이트 열쇠와 업체 코드는 두지 않음)
     //   · 전부 받았을 때만 보냄 (일부만 보내면 시트의 지난 일정이 지워짐)
     // ============================================================
-    var SCHED_WAIT = 8000, SCHED_ASK_GAP = 60 * 60000, SCHED_JOB_MS = 30 * 60000, SCHED_DEF_MAX = 10, K_SCHED = 'EAP_PHONE_SCHED_JOB';
-    if (LIST_PAGE && !IN_FRAME) setTimeout(function () { schedRun().catch(function (e) { logErr('검사일정', e && e.message); }); }, SCHED_WAIT);
     function schedBusy() {   // 등록 창이 열려 있거나 대기열이 도는 중
         try { if (document.querySelector('[data-eap-frame]')) return true; } catch (e) {}
         try { return (JSON.parse(sessionStorage.getItem('EAP_RUN') || 'null') || {}).state === 'running'; } catch (e) { return false; }
@@ -422,7 +424,7 @@
         if (!ctx) return;
         var got = await F.collect(ctx);
         if (!got.rows.length) throw new Error('받은 일정이 없어요');
-        var r = await postExec('__eapSchedSave', [conn.k, { rows: got.rows }], 150000);
+        var r = await postExec('__eapSchedSave', [conn.k, { rows: got.rows, full: got.full === true }], 150000);
         sessionStorage.removeItem(K_SCHED);
         if (!(r && r.ok && r.data)) throw new Error((r && r.error) || '저장하지 못했어요');
         // 곧 검사받을 승강기의 지적 내용 (시정권고 글까지) — 이번에 관리번호를 알게 된 것만 조금씩
@@ -457,6 +459,7 @@
                     if (!r.ok) throw new Error('데이터 서버 HTTP ' + r.status);
                     var j = await r.json();
                     if (String(j.ErrorCode) !== '0') throw new Error('데이터 서버 오류 ' + fjStr(j.ErrorCode, 8) + ' ' + fjStr(j.ErrorMsg, 40));
+                    if (svc === 'ElvtrSch6' && !(Array.isArray(j.ds_list) && j.ds_list.length)) ctx.short = true;   // 건수가 있다던 날인데 목록이 빔 → '빠짐없이 받음' 표시를 안 붙임
                     return Array.isArray(j.ds_list) ? j.ds_list : [];
                 } catch (e) { lastErr = e; await fjSleep(600); }
             }
@@ -488,7 +491,7 @@
                     if (/^\d{3}$/.test(a[0]) && /^\d{4}$/.test(a[1]) && /^\d{3}$/.test(a[2]) && /^\d{5}$/.test(a[3])) mg[id] = a;
                 });
             });
-            return { rows: rows, dates: dates.length, months: months, mg: mg, secs: Math.round((Date.now() - t0) / 1000) };
+            return { rows: rows, full: !ctx.short, dates: dates.length, months: months, mg: mg, secs: Math.round((Date.now() - t0) / 1000) };
         }
         
         async function fjOneDef(ctx, t, mg) {
@@ -513,10 +516,12 @@
                      ElvtrSch6: ['UNIQUE_NO', 'ASIGN_DE', 'ARRIVAL_TIME', 'INSPCT_KIND_CD', 'INSPCT_INSTT_CD', 'BULD_NM', 'SCH_FIX_DIV', 'BULD_MGT_NO1', 'BULD_MGT_NO2', 'ELVTR_MGT_NO1', 'ELVTR_MGT_NO2'] };
         async function fjCall(ctx, svc, cond) {
             var keep = KEEP[svc], key = svc + '|' + (cond.sch_dd || cond.sch_yy + cond.sch_mm);
+            if (J.short) ctx.short = true;
             if (keep && J.got[key]) return J.got[key];
             if (schedBusy()) { var p = chain.then(function () { return fjSleep(800); }); chain = p; await p; }
             var L = await fjCallRaw(ctx, svc, cond);
             if (!keep) return L;
+            if (ctx.short) J.short = 1;   // 화면이 새로 열려 이어 받을 때도 기억
             if (svc === 'ElvtrSch6') L = L.filter(function (x) { return mine[fjStr(x.UNIQUE_NO, 7)]; });
             L = L.map(function (x) { var o = {}; keep.forEach(function (k) { if (x[k] !== undefined && x[k] !== null) o[k] = x[k]; }); return o; });
             J.got[key] = L;
@@ -605,7 +610,7 @@
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.2) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.3) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
