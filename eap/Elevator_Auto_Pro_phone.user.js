@@ -1,11 +1,9 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.3
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.3 과 같은 코드 · 폰 안드로이드/아이폰)
-// @match        https://www.elevator.go.kr/mng/chk/chkmng/SelChkElvtrTargetL.do*
-// @match        https://www.elevator.go.kr/mng/chk/chkmng/selfCheckConfirm.do*
-// @match        https://www.elevator.go.kr/mng/MainPage.do*
+// @version      7.9.4
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.4 과 같은 코드 · 폰 안드로이드/아이폰)
+// @match        https://www.elevator.go.kr/mng/*
 // @match        https://www.elevator.go.kr/opn/MainPage.do*
 // @match        https://www.elevator.go.kr/wini/*
 // @match        https://serfroste.github.io/Work/*
@@ -57,7 +55,7 @@
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.3";
+    var VER = "7.9.4";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -383,9 +381,16 @@
         })();
     }
 
-    // 검사일정 같이 받기 (아래 schedRun) — 등록관리 화면과, 로그인하면 처음 나오는 화면에서
-    var SCHED_WAIT = 8000, SCHED_ASK_GAP = 30 * 60000, SCHED_JOB_MS = 30 * 60000, SCHED_DEF_MAX = 10, K_SCHED = 'EAP_PHONE_SCHED_JOB';
-    if ((LIST_PAGE || /\/mng\/MainPage\.do$/.test(location.pathname)) && !IN_FRAME) setTimeout(function () { schedRun().catch(function (e) { logErr('검사일정', e && e.message); }); }, SCHED_WAIT);
+    // 검사일정 같이 받기 (아래 schedRun) — 로그인한 뒤의 모든 화면에서. 열어 둔 동안에는 1분마다 받을 차례인지 봄 (30분 넘게 손대지 않은 화면은 쉼)
+    var SCHED_WAIT = 8000, SCHED_ASK_GAP = 10 * 60000, SCHED_TICK = 60000, SCHED_IDLE = 30 * 60000, schedUsed = Date.now(), SCHED_JOB_MS = 30 * 60000, SCHED_DEF_MAX = 10, K_SCHED = 'EAP_PHONE_SCHED_JOB';
+    if (/^\/mng\//.test(location.pathname) && (LIST_PAGE || !REG_PAGE) && !IN_FRAME) {
+        ['pointerdown', 'touchstart', 'keydown'].forEach(function (k) { window.addEventListener(k, function () { schedUsed = Date.now(); }, { passive: true, capture: true }); });
+        setTimeout(function tick(again) {
+            var on = document.visibilityState !== 'hidden' && Date.now() - schedUsed < SCHED_IDLE;
+            (on ? schedRun(again === true) : Promise.resolve()).catch(function (e) { logErr('검사일정', e && e.message); })
+                .then(function () { setTimeout(function () { tick(true); }, SCHED_TICK); });
+        }, SCHED_WAIT);
+    }
 
     if (!REG_PAGE) return;   // 등록관리·등록 창이 아니면 대기 창(content.js)은 안 띄움
     if (LIST_PAGE && !IN_FRAME) setupFrame();
@@ -402,29 +407,33 @@
         try { if (document.querySelector('[data-eap-frame]')) return true; } catch (e) {}
         try { return (JSON.parse(sessionStorage.getItem('EAP_RUN') || 'null') || {}).state === 'running'; } catch (e) { return false; }
     }
-    async function schedRun() {
+    async function schedRun(again) {   // again = 열어 둔 화면에서 다시 → 그 사이 로그아웃됐을 수 있어서 로그인을 새로 확인
         var conns = await getConns();
         if (!conns.length) return;
-        var J = null;
+        var J = null, ctx = null;
         try { J = JSON.parse(sessionStorage.getItem(K_SCHED) || 'null'); } catch (e) {}
         if (!J || !J.ids || !J.got || !(Date.now() - J.at < SCHED_JOB_MS) || J.tries >= 3) {
             J = null; sessionStorage.removeItem(K_SCHED);
             if (Date.now() - Number(await getVal('SCHED_ASK', 0)) < SCHED_ASK_GAP) return;
+            ctx = await schedSite({ ids: [], got: {} }).ctx(again);   // 로그인된 것을 먼저 확인 (차례만 잡아 두고 못 받는 일이 없게)
+            if (!ctx) return;
             await setVal('SCHED_ASK', Date.now());
             for (var i = 0; i < conns.length && !J; i++) {
                 var a = await postExec('__eapSchedAsk', [conns[i].k]);
-                if (a && a.ok && a.data) { if (!a.data.due) return; J = { at: Date.now(), c: conns[i].id, ids: a.data.ids || [], got: {}, tries: 0 }; }
+                if (a && a.ok && a.data) { if (!a.data.due) { await setVal('SCHED_ASK', Date.now() - SCHED_ASK_GAP + Math.max(60000, Number(a.data.wait) || SCHED_ASK_GAP)); return; } J = { at: Date.now(), c: conns[i].id, ids: a.data.ids || [], got: {}, tries: 0 }; }
             }
             if (!J) return;
         }
         var conn = conns.filter(function (c) { return c.id === J.c; })[0];
         if (!conn) return;
         J.tries++;
-        var F = schedSite(J), ctx = await F.ctx();
+        var F = schedSite(J);
+        ctx = ctx || await F.ctx(again);
         if (!ctx) return;
+        ctx.raw = J.raw = J.raw || {};   // 날짜별로 받은 줄 수 (이어 받을 때도 기억)
         var got = await F.collect(ctx);
         if (!got.rows.length) throw new Error('받은 일정이 없어요');
-        var r = await postExec('__eapSchedSave', [conn.k, { rows: got.rows, full: got.full === true }], 150000);
+        var r = await postExec('__eapSchedSave', [conn.k, { rows: got.rows, full: got.full === true, short: got.short, plan: got.plan, raw: got.raw }], 150000);
         sessionStorage.removeItem(K_SCHED);
         if (!(r && r.ok && r.data)) throw new Error((r && r.error) || '저장하지 못했어요');
         // 곧 검사받을 승강기의 지적 내용 (시정권고 글까지) — 이번에 관리번호를 알게 된 것만 조금씩
@@ -459,7 +468,7 @@
                     if (!r.ok) throw new Error('데이터 서버 HTTP ' + r.status);
                     var j = await r.json();
                     if (String(j.ErrorCode) !== '0') throw new Error('데이터 서버 오류 ' + fjStr(j.ErrorCode, 8) + ' ' + fjStr(j.ErrorMsg, 40));
-                    if (svc === 'ElvtrSch6' && !(Array.isArray(j.ds_list) && j.ds_list.length)) ctx.short = true;   // 건수가 있다던 날인데 목록이 빔 → '빠짐없이 받음' 표시를 안 붙임
+                    if (svc === 'ElvtrSch6') (ctx.raw = ctx.raw || {})[cond.sch_dd] = Array.isArray(j.ds_list) ? j.ds_list.length : 0;   // 그날 받은 줄 수 → 건수와 견줌
                     return Array.isArray(j.ds_list) ? j.ds_list : [];
                 } catch (e) { lastErr = e; await fjSleep(600); }
             }
@@ -469,13 +478,13 @@
         async function fjCollectCal(ctx) {
             var t0 = Date.now();
             var today = fjKstToday(), y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
-            var dates = [], months = [];
+            var dates = [], months = [], plan = {};   // plan = 날짜별 건수
             for (var k = 0; k <= 3; k++) {   // 이번 달 + 다음 3달
                 var yy = y + Math.floor((m - 1 + k) / 12), mm = ((m - 1 + k) % 12) + 1;
                 var ym = String(yy) + (mm < 10 ? '0' : '') + mm;
                 months.push(ym);
                 var L = await fjCall(ctx, 'ElvtrSch5', { mnt_cp: ctx.companyCd, schFixDiv: '', sch_mm: (mm < 10 ? '0' : '') + mm, sch_yy: String(yy) });
-                L.forEach(function (x) { var d = String(x.ASIGN_DE || ''); if (/^\d{8}$/.test(d) && Number(x.PLAN_CNT) > 0 && dates.indexOf(d) === -1) dates.push(d); });
+                L.forEach(function (x) { var d = String(x.ASIGN_DE || ''); if (!/^\d{8}$/.test(d) || !(Number(x.PLAN_CNT) > 0)) return; if (dates.indexOf(d) === -1) dates.push(d); plan[d] = (plan[d] || 0) + Number(x.PLAN_CNT); });
             }
             dates.sort();
             var rows = [], mg = {};
@@ -491,7 +500,10 @@
                     if (/^\d{3}$/.test(a[0]) && /^\d{4}$/.test(a[1]) && /^\d{3}$/.test(a[2]) && /^\d{5}$/.test(a[3])) mg[id] = a;
                 });
             });
-            return { rows: rows, full: !ctx.short, dates: dates.length, months: months, mg: mg, secs: Math.round((Date.now() - t0) / 1000) };
+            // 건수보다 적게 받은 날 = 목록이 잘렸을 수 있음 → 그날 일정은 '없어졌다'고 보지 않게 알려 줌
+            var raw = ctx.raw || {}, nPlan = 0, nRaw = 0, short = [];
+            dates.forEach(function (d) { nPlan += plan[d]; nRaw += raw[d] || 0; if (!((raw[d] || 0) >= plan[d])) short.push(d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8)); });
+            return { rows: rows, full: true, short: short, plan: nPlan, raw: nRaw, dates: dates.length, months: months, mg: mg, secs: Math.round((Date.now() - t0) / 1000) };
         }
         
         async function fjOneDef(ctx, t, mg) {
@@ -516,12 +528,10 @@
                      ElvtrSch6: ['UNIQUE_NO', 'ASIGN_DE', 'ARRIVAL_TIME', 'INSPCT_KIND_CD', 'INSPCT_INSTT_CD', 'BULD_NM', 'SCH_FIX_DIV', 'BULD_MGT_NO1', 'BULD_MGT_NO2', 'ELVTR_MGT_NO1', 'ELVTR_MGT_NO2'] };
         async function fjCall(ctx, svc, cond) {
             var keep = KEEP[svc], key = svc + '|' + (cond.sch_dd || cond.sch_yy + cond.sch_mm);
-            if (J.short) ctx.short = true;
             if (keep && J.got[key]) return J.got[key];
             if (schedBusy()) { var p = chain.then(function () { return fjSleep(800); }); chain = p; await p; }
             var L = await fjCallRaw(ctx, svc, cond);
             if (!keep) return L;
-            if (ctx.short) J.short = 1;   // 화면이 새로 열려 이어 받을 때도 기억
             if (svc === 'ElvtrSch6') L = L.filter(function (x) { return mine[fjStr(x.UNIQUE_NO, 7)]; });
             L = L.map(function (x) { var o = {}; keep.forEach(function (k) { if (x[k] !== undefined && x[k] !== null) o[k] = x[k]; }); return o; });
             J.got[key] = L;
@@ -536,10 +546,10 @@
         }
         return {
             // 사이트 공개 스크립트의 데이터 열쇠와 화면의 유지관리업체 코드 — 이번에만 쓰고 저장하거나 보내지 않음
-            ctx: async function () {
+            ctx: async function (again) {
                 var js = await (await fetch('/js/elev/fsp.js', { credentials: 'same-origin' })).text();
                 var tk = (js.match(/AuthToken\s*:\s*"([0-9a-f]+)"/) || [])[1];
-                var el = document.getElementById('companyCd'), cc = el ? String(el.value || '') : '';
+                var el = again ? null : document.getElementById('companyCd'), cc = el ? String(el.value || '') : '';
                 if (!/^\d{9}$/.test(cc)) {
                     var h = await (await fetch('/mng/MainPage.do', { credentials: 'same-origin' })).text();
                     cc = (h.match(/id="companyCd"[^>]*value='(\d{9})'/) || [])[1] || '';
@@ -610,7 +620,7 @@
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.3) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.4) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
