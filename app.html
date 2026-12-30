@@ -368,6 +368,9 @@
     .chip.filter.active { border-color: var(--accent); background: #eff6ff; }
     .chip.filter.active .value { color: var(--accent); }
 
+    .pull-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pull-row > :first-child { flex: 1; min-width: 0; }
+    .pull-btn { flex: 0 0 auto; margin: 4px 8px 4px 0; padding: 8px 12px; border: 1px solid #a5b4fc; border-radius: 999px; background: #f5f3ff; color: #4338ca; font: inherit; font-size: 0.8125rem; font-weight: 700; }
     .insp-info { font-size: 0.75rem; color: var(--muted); padding: 6px 12px; }
     .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 12px 12px 6px; }
     .sec-title { font-size: 0.9375rem; font-weight: 700; }
@@ -925,7 +928,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.8.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v9.9] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -976,7 +979,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.8.1' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v9.9' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2251,6 +2254,70 @@ function __startApp() {
     });
   }
 
+  // ============================================================
+  // [전산에서 새로 받기] — 검사일정을 지금 바로 받고 싶을 때 ([검사]·[일정])
+  //   국가승강기정보센터를 새 탭으로 엶 (주소 끝 #eapcal=1: 연결표만, 키 없음) → 로그인돼 있으면 폰 등록 기능이 바로 받아 모든 조 시트에 넣음
+  //   · 등록은 시작하지 않음 · PC 는 확장 프로그램이 로그인한 화면에서 받음
+  //   · 돌아오면 바로 새로 불러옴 (pulledAt)
+  // ============================================================
+  const PULL_MIN_VER = '7.9.5';   // 이 요청을 알아듣는 폰 등록 기능의 가장 낮은 번호
+  let pulledAt = 0;
+  function pullRow(info) {
+    const row = el('div', 'pull-row');
+    row.appendChild(info || el('div'));
+    const b = el('button', 'pull-btn', '전산에서 새로 받기');
+    b.onclick = openPullSheet;
+    row.appendChild(b);
+    return row;
+  }
+  function openPullSheet() {
+    const env = rgEnv(), st = { tok: '', wait: false };
+    const old = env.installed && eapOlder(env.installed, PULL_MIN_VER);
+    const can = env.installed || env.standalone || !env.mobile;   // 홈 화면 앱은 설치됐는지 알 수 없어서 열어 볼 수 있게 둠
+    openV6Sheet(sheet => {
+      sheet.appendChild(el('h2', '', '전산에서 검사일정 새로 받기'));
+      sheet.appendChild(el('div', 'readonly', '국가승강기정보센터가 열려요. 로그인돼 있으면 바로 받고, 아니면 로그인하면 이어서 받아요. 받은 일정은 모든 조에 들어가요.'));
+      const info = el('div', 'rg-go-info');
+      sheet.appendChild(info);
+      const link = (txt, href) => { const a = el('a', 'rg-go-link', txt); a.href = href; a.target = '_blank'; a.rel = 'noopener'; info.appendChild(a); };
+      if (old) {
+        info.appendChild(el('div', 'warn', `이 폰의 등록 기능(${env.installed})을 한 번 업데이트하면 쓸 수 있어요`));
+        link('업데이트', env.ios ? EAP_INSTALL_URL : EAP_US_URL);
+      } else if (!env.installed && env.mobile) {
+        info.appendChild(el('div', 'warn', env.standalone ? '홈 화면 앱에서는 안 될 수 있어요. 안 되면 이 웹앱을 사파리(안드로이드는 Edge)로 열어 주세요.'
+          : env.chromeAndroid ? '안드로이드 크롬에서는 쓸 수 없어요. Edge 또는 Firefox 로 이 웹앱을 열어 주세요.' : '이 폰에 등록 기능을 먼저 설치해야 해요 (처음 한 번만)'));
+        link('설치 안내 열기', EAP_INSTALL_URL);
+      } else if (!env.installed) info.appendChild(el('div', '', 'PC 는 Elevator Auto Pro 확장이 깔린 크롬에서 로그인하면 받아요.'));
+      const acts = el('div', 'sheet-actions rg-go-acts');
+      const x = el('button', '', '닫기');
+      x.onclick = closeV6Sheet;
+      acts.appendChild(x);
+      if (can && !old) {
+        const go = el('a', 'rg-go-btn primary');   // 진짜 링크(a)로 → 폰에서 새 창이 막히지 않게
+        go.target = '_blank'; go.rel = 'noopener';
+        const draw = () => {
+          go.textContent = st.wait ? '준비 중...' : '열기';
+          go.style.opacity = st.wait ? .5 : 1;
+          go.href = 'https://www.elevator.go.kr/mng/MainPage.do' + (env.mobile ? '#eapcal=1' + (st.tok ? '&p=' + st.tok : '') : '');
+        };
+        go.onclick = e => {
+          if (st.wait) { e.preventDefault(); return; }
+          if (st.tok) savePref('ysd_pullConn', '1');
+          pulledAt = Date.now();
+          setTimeout(closeV6Sheet, 300);
+        };
+        // 처음 쓰는 폰은 연결표를 받은 뒤에 열고, 한 번 연결한 폰은 기다리지 않음 ([등록] 메뉴가 없는 링크는 연결표를 받을 수 없음)
+        if (env.mobile && CAN('reg')) {
+          st.wait = loadPref('ysd_pullConn', '') !== '1';
+          callServer('regPairToken').then(r => { st.tok = r.token; }).catch(() => {}).finally(() => { st.wait = false; draw(); });
+        }
+        draw();
+        acts.appendChild(go);
+      }
+      sheet.appendChild(acts);
+    });
+  }
+
   function openV6Sheet(build) {
     const sheet = document.getElementById('v6Sheet');
     sheet.innerHTML = '';
@@ -2501,7 +2568,7 @@ function __startApp() {
 
     const q = document.getElementById('search').value.trim().toLowerCase();
     const stamp = insp.updatedAt ? insp.updatedAt.substring(5).replace('-', '/') + ' 기준 · ' : '';
-    list.appendChild(el('div', 'insp-info', '검사정보 ' + stamp + '매일 아침 자동 갱신'));
+    list.appendChild(pullRow(el('div', 'insp-info', '검사정보 ' + stamp + '매일 아침 자동 갱신')));
     const mo = inspMonths().find(x => x.key === inspFilter);   // [v6.2] 달 보기
     if (mo) { renderInspMonth(list, mo, q); return; }
 
@@ -4279,8 +4346,7 @@ function __startApp() {
     if (!calMonth) calMonth = calDefaultMonth();
     const b = calBuild();
 
-    const info = calInfoLine();
-    if (info) list.appendChild(info);
+    list.appendChild(pullRow(calInfoLine()));
 
     // 거르기: 다가오는 검사 / 새 일정 없음
     const upCount = b.cards.filter(c => c.date >= cal.today).length;
@@ -5406,6 +5472,7 @@ function __startApp() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { outWaitMs = 0; outFlush(); }
     if (document.visibilityState !== 'visible' || editingItem || planTargets || regSheetState || v6SheetOpen) return;   // [v5] 등록 창 [v6] 복사·링크 창 열려 있으면 안 함
+    if (Date.now() - pulledAt < 600000) inspLoadedAt = calLoadedAt = 0;   // 전산에서 새로 받고 돌아옴 → 1분이 안 됐어도 새로
     if (mode === 'check' && Date.now() - lastLoadedAt > 60000 && !loadBusy('check')) loadData();
     if (mode === 'insp' && Date.now() - inspLoadedAt > 60000 && !loadBusy('insp')) loadInsp();
     if (mode === 'reg' && Date.now() - regLoadedAt > 60000 && (fromCache.reg || !rgDirtyKeys().length) && !loadBusy('reg')) loadReg();   // [v5] 저장 안 한 계획이 있으면 안 함
