@@ -928,7 +928,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v9.9] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.0] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -979,7 +979,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v9.9' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.0' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -3742,16 +3742,8 @@ function __startApp() {
   // ============================================================
   const EAP_INSTALL_URL = 'https://serfroste.github.io/Work/eap/';
   const EAP_US_URL = EAP_INSTALL_URL + 'Elevator_Auto_Pro_phone.user.js';
-  // 올려 둔 폰 등록 기능의 최신 번호 (파일 앞부분 @version 만 읽음 · 한 번 받으면 이 화면 동안 기억)
-  let eapLatest = null;
-  function eapLatestVer() {
-    if (!eapLatest) {
-      eapLatest = fetch(EAP_US_URL + '?t=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-1500' } })
-        .then(r => r.text()).then(t => { const m = /@version\s+([\d.]+)/.exec(t); return m ? m[1] : ''; })
-        .catch(() => { eapLatest = null; return ''; });
-    }
-    return eapLatest;
-  }
+  // 전산 등록이 제대로 되는 가장 낮은 번호 — 이보다 낮을 때만 업데이트를 부탁함 (새 판이 나왔다는 것만으로는 알리지 않음)
+  const REG_MIN_VER = '7.9.1';
   function eapOlder(a, b) {
     const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
     for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
@@ -3777,19 +3769,13 @@ function __startApp() {
     const line = (txt, cls) => info.appendChild(el('div', cls || '', txt));
     if (env.installed) {
       line(`✓ 이 폰에 등록 기능이 있어요 (${env.installed})`, 'ok');
-      // 예전 판이면 업데이트 안내 (Tampermonkey 는 하루에 한 번쯤 저절로 받지만 바로 받게)
-      const up = el('div', 'warn');
-      up.hidden = true;
-      info.appendChild(up);
-      eapLatestVer().then(v => {
-        if (!v || !eapOlder(env.installed, v)) return;
-        up.hidden = false;
-        up.appendChild(document.createTextNode(`새 버전 ${v} 이 있어요 → `));
+      if (eapOlder(env.installed, REG_MIN_VER)) {
+        const up = el('div', 'warn', '한 번 업데이트해야 J열 체크까지 돼요 → ');
         const a = el('a', 'rg-go-link', '업데이트');
         a.href = env.ios ? EAP_INSTALL_URL : EAP_US_URL; a.target = '_blank'; a.rel = 'noopener';
         up.appendChild(a);
-        up.appendChild(document.createTextNode(env.ios ? ' (설치 페이지에서 [등록 기능 설치]를 다시)' : ' (Tampermonkey 화면에서 [업데이트])'));
-      });
+        info.appendChild(up);
+      }
     }
     else if (env.standalone) line('홈 화면 아이콘으로 연 웹앱이라 등록 기능을 확인할 수 없어요. 아래 버튼이 안 되면 이 웹앱을 사파리(안드로이드는 Edge·Firefox)로 열어 주세요. 아이폰 iOS 26 은 홈 화면에 추가할 때 "웹 앱으로 열기"를 끄면 사파리로 열려요.', 'warn');
     else if (env.chromeAndroid) line('안드로이드 크롬은 등록 기능(확장·유저스크립트)을 쓸 수 없어요 → Edge 또는 Firefox 로 이 웹앱을 열어 주세요.', 'warn');
