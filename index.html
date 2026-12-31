@@ -936,7 +936,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.5] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.6] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -987,7 +987,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.5' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.6' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2783,7 +2783,9 @@ function __startApp() {
   }
   function openMwSubmit(it) {
     // 이 폰에 '민원24 도우미'(유저스크립트가 이 화면에 표시를 붙임)가 있으면 번호 검색·사진 모으기를 그쪽이 해 줌 — 없어도 손으로 다 할 수 있음
-    const helper = !!document.documentElement.getAttribute('data-eap-mw');
+    const mwVer = document.documentElement.getAttribute('data-eap-mw') || '', helper = !!mwVer;
+    const auto = helper && !eapOlder(mwVer, '1.2');   // 신청이 접수되면 '조치완료' 로 바꾸는 것까지 하는 번호
+    const st = { tok: '', wait: auto };
     openV6Sheet(sheet => {
       const full = (it.isChild && it.parentName ? it.parentName + ' ' : '') + (it.name || '');
       sheet.appendChild(el('h2', '', '민원24 제출 · ' + full));
@@ -2805,23 +2807,38 @@ function __startApp() {
 
       sheet.appendChild(el('div', 'mw-step', '3. 민원24에서 확인검사 신청'));
       sheet.appendChild(el('div', 'readonly', helper
-        ? '로그인하면 신청 화면까지 저절로 가요 → 사진 고르기 → 조치완료 확인 → 휴대폰 인증 → [신청]. 안 넘어가면 번호를 붙여넣어 검색 (복사돼 있어요)'
+        ? '로그인하면 신청 화면까지 저절로 가요 → 사진 고르기 → 조치완료 확인 → 휴대폰 인증 → [신청]. 안 넘어가면 번호를 붙여넣어 검색 (복사돼 있어요)' + (auto ? '. 접수되면 이 목록에서도 저절로 빠져요' : '')
         : '로그인 → [승강기고유번호] 쪽을 골라 번호 붙여넣기 → [검색하기] → 목록에서 [신청하기]'));
       const links = el('div', 'mw-links');
       const link = (txt, href, tab) => { const a = el('a', 'rg-go-link', txt); a.href = href; if (tab) { a.target = '_blank'; a.rel = 'noopener'; } links.appendChild(a); };
       link('기한 연장 신청', MW_EXTEND_URL, true);
       link('공단 전화 1566-1277', 'tel:1566-1277', false);
       // 폰 등록 기능을 이미 쓰는 폰에만 보여 줌 (다른 사람에게는 설치 이야기를 꺼내지 않음)
-      if (!helper && document.documentElement.getAttribute('data-eap-phone')) link('번호·사진 자동으로 (선택)', 'https://serfroste.github.io/Work/eap/mw.html', true);
+      if (!helper && document.documentElement.getAttribute('data-eap-phone')) link('번호·사진 자동으로 (선택)', EAP_INSTALL_URL, true);
       sheet.appendChild(links);
 
       const acts = el('div', 'sheet-actions rg-go-acts');
       const x = el('button', '', '닫기');
       x.onclick = closeV6Sheet;
       acts.appendChild(x);
-      const go = el('a', 'rg-go-btn primary', helper ? '민원24 열기' : '번호 복사하고 열기');   // 진짜 링크(a) → 폰에서 새 창이 막히지 않게
-      go.href = MW_APPLY_URL + '&eapcf=' + encodeURIComponent(it.id); go.target = '_blank'; go.rel = 'noopener';
-      go.onclick = () => { try { navigator.clipboard.writeText(it.id).catch(() => {}); } catch (e) { /* 복사가 막힌 폰은 위 [복사] */ } };
+      const go = el('a', 'rg-go-btn primary');   // 진짜 링크(a) → 폰에서 새 창이 막히지 않게
+      go.target = '_blank'; go.rel = 'noopener';
+      const draw = () => {
+        go.textContent = st.wait ? '준비 중...' : helper ? '민원24 열기' : '번호 복사하고 열기';
+        go.style.opacity = st.wait ? .5 : 1;
+        go.href = MW_APPLY_URL + '&eapcf=' + encodeURIComponent(it.id) + (st.tok ? '&eapt=' + st.tok : '');
+      };
+      go.onclick = e => {
+        if (st.wait) { e.preventDefault(); return; }
+        try { navigator.clipboard.writeText(it.id).catch(() => {}); } catch (x) { /* 복사가 막힌 폰은 위 [복사] */ }
+        if (st.tok) { pulledAt = Date.now(); setTimeout(closeV6Sheet, 300); }   // 돌아오면 새로 불러와 바뀐 것이 보이게 (창이 열려 있으면 새로 안 부름)
+      };
+      if (auto) {   // 접수를 알릴 표시표 — 늦거나 못 받으면 그냥 열고, 끝난 뒤 버튼을 손으로 누름
+        const ready = () => { if (st.wait) { st.wait = false; draw(); } };
+        setTimeout(ready, 5000);
+        callServer('mwDoneToken').then(r => { st.tok = (r && r.token) || ''; if (!st.wait) draw(); }).catch(() => {}).finally(ready);
+      }
+      draw();
       acts.appendChild(go);
       sheet.appendChild(acts);
 
@@ -3861,7 +3878,7 @@ function __startApp() {
   //   · 이 폰에 등록 기능이 없으면(유저스크립트가 이 화면에 data-eap-phone 을 붙임) 설치 안내를 먼저 보여 줌
   // ============================================================
   const EAP_INSTALL_URL = 'https://serfroste.github.io/Work/eap/';
-  const EAP_US_URL = EAP_INSTALL_URL + 'Elevator_Auto_Pro_phone.user.js';
+  const EAP_US_URL = EAP_INSTALL_URL + 'Elevator_Auto_Pro_all.user.js';   // 점검 등록 + 민원24 제출을 합친 것
   // 전산 등록이 제대로 되는 가장 낮은 번호 — 이보다 낮을 때만 업데이트를 부탁함 (새 판이 나왔다는 것만으로는 알리지 않음)
   const REG_MIN_VER = '7.9.1';
   function eapOlder(a, b) {
@@ -3899,7 +3916,7 @@ function __startApp() {
     }
     else if (env.standalone) line('홈 화면 아이콘으로 연 웹앱이라 등록 기능을 확인할 수 없어요. 아래 버튼이 안 되면 이 웹앱을 사파리(안드로이드는 Edge·Firefox)로 열어 주세요. 아이폰 iOS 26 은 홈 화면에 추가할 때 "웹 앱으로 열기"를 끄면 사파리로 열려요.', 'warn');
     else if (env.chromeAndroid) line('안드로이드 크롬은 등록 기능(확장·유저스크립트)을 쓸 수 없어요 → Edge 또는 Firefox 로 이 웹앱을 열어 주세요.', 'warn');
-    else if (env.mobile) line('이 폰(브라우저)에 등록 기능이 아직 없어요 — 처음 한 번만 설치 (3~4번 누르면 끝)', 'warn');
+    else if (env.mobile) line('이 폰(브라우저)에 등록 기능이 아직 없어요 — 처음 한 번만 설치 (3~4번 누르면 끝 · 점검 등록과 민원24 제출이 같이 들어 있어요)', 'warn');
     else line('PC 는 크롬 확장 대기 창에서 시작해도 돼요. (이 버튼은 폰 등록 기능용)', '');
     if (!env.installed) {
       const a = el('a', 'rg-go-link', '설치 안내 열기');

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         민원24 확인검사 도우미
 // @namespace    elevator-auto-pro-minwon
-// @version      1.1
+// @version      1.2
 // @description  조건부합격(보완) 확인검사 신청 화면에서 승강기번호·사진·조치결과 입력을 도와줌 (휴대폰 인증·[신청]은 사람이 직접)
 // @match        https://minwon.koelsa.or.kr/portal/*
 // @match        https://serfroste.github.io/Work/*
@@ -16,12 +16,17 @@
  * 웹앱 [검사] → [민원24 제출] 이 주소에 &eapcf=승강기번호 를 붙여 엶
  *   첫 화면: 승강기번호를 넣고 검색 → 결과가 한 건이면 다음 화면으로 (여러 건이면 사람이 고름)
  *   신청 화면: 그 승강기만 고름 · 유지관리업체·업체명 넣음 · 빈 조치결과에 '조치완료' 미리 넣음 · 사진 여러 장을 한 번에 (줄이고, 5칸을 넘으면 한 장에 모음) · 남은 일 안내
- * 하지 않는 일: 휴대폰 인증 · [신청] 누르기 · '보완조치가 완료되었습니다' 저절로 체크(사람이 [조치완료 확인 체크]를 누를 때만 함). 사진과 입력한 것은 민원24 말고 어디로도 보내지 않음
+ * 하지 않는 일: 휴대폰 인증 · [신청] 누르기 · '보완조치가 완료되었습니다' 저절로 체크(사람이 [조치완료 확인 체크]를 누를 때만 함). 사진과 적은 내용은 민원24 말고 어디로도 보내지 않음
+ * 접수된 뒤: 신청한 승강기번호와 표시표(웹앱이 준 3시간짜리 무작위 글자)만 웹앱 서버로 보내 '조치완료' 로 바꿈. 실패하면 웹앱 버튼을 손으로
  * 저장하는 것: 승강기번호만 (이 탭에서 30분). 이름·전화번호는 저장하지 않음
  */
 (function () {
     'use strict';
-    var VER = '1.1', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
+    if (location.hostname !== 'minwon.koelsa.or.kr' && location.hostname !== 'serfroste.github.io') return;   // 합친 파일에서는 정보센터 화면에도 실림
+    if (window.top !== window || window.__EAP_MW__) return;   // 틀 안에서는 안 함 · 따로 깔린 것과 합친 것이 같이 있어도 한 번만
+    window.__EAP_MW__ = 1;
+    var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님 · shim.js 와 같음)
+    var VER = '1.2', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
     var MAX_FILES = 5, MAX_PER = 4;   // 민원24 첨부 칸 수 · 한 장에 모을 사진 수
 
     if (location.hostname === 'serfroste.github.io') {   // 웹앱·설치 화면: 깔려 있다는 표시만
@@ -34,11 +39,11 @@
     function set(k, v) { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch (e) {} }
     // 웹앱이 주소에 붙여 준 승강기번호를 맨 먼저 담아 둠. 로그인 전이면 사이트가 곧바로 로그인 화면으로 넘기며 번호를 떼어 냄
     // → 도우미가 늦게 켜져 그 순간을 놓쳤으면 로그인 화면에서 '바로 앞 주소'(같은 사이트)로 되찾음
-    var RE = /[?#&]eapcf=(\d{7})(?=[&#]|$)/, h = RE.exec(location.search) || RE.exec(location.hash);
+    var RE = /[?#&]eapcf=(\d{7})(?=[&#]|$)/, TOK = /[?&]eapt=([A-Za-z0-9]{16,64})(?=[&#]|$)/, from = location.href, h = RE.exec(location.search) || RE.exec(location.hash);
     if (h) {
-        try { history.replaceState(history.state, '', location.pathname + location.search.replace(/&eapcf=\d{7}/, '') + location.hash.replace(/#eapcf=\d{7}/, '')); } catch (e) {}   // 뒤로 왔을 때 또 자동으로 넘어가지 않게
-    } else if (location.pathname === '/portal/login.do' && document.referrer.indexOf(location.origin + '/portal/CfApp.do') === 0) h = RE.exec(document.referrer);
-    if (h) { set(KEY, { id: h[1], at: Date.now() }); set(DONE, null); }
+        try { history.replaceState(history.state, '', location.pathname + location.search.replace(/&eapcf=\d{7}/, '').replace(/&eapt=[A-Za-z0-9]+/, '') + location.hash.replace(/#eapcf=\d{7}/, '')); } catch (e) {}   // 뒤로 왔을 때 또 자동으로 넘어가지 않게
+    } else if (location.pathname === '/portal/login.do' && document.referrer.indexOf(location.origin + '/portal/CfApp.do') === 0) { from = document.referrer; h = RE.exec(from); }
+    if (h) { set(KEY, { id: h[1], tok: (TOK.exec(from) || [])[1] || '', at: Date.now() }); set(DONE, null); }
     var want = get(KEY);
     if (want && Date.now() - want.at > KEEP_MS) { set(KEY, null); want = null; }
 
@@ -161,7 +166,10 @@
 
         // 신청이 받아들여졌을 때만(사이트가 전화번호를 넘기며 다음 화면으로 감) 끝났다고 기억
         var jq = window.jQuery;
-        if (jq) jq('#sform').on('submit', function () { if ($('h_phone_num') && $('h_phone_num').value) { set(DONE, { id: want && want.id, at: Date.now() }); set(KEY, null); } });
+        if (jq) jq('#sform').on('submit', function () { if ($('h_phone_num') && $('h_phone_num').value) {
+            var ids = boxes().filter(function (x) { return x.checked && !x.disabled; }).map(function (x) { return x.value; });   // 실제로 신청한 승강기
+            set(DONE, { ids: ids, tok: (want && want.tok) || '', at: Date.now() }); set(KEY, null);
+        } });
 
         var b = bar().box; b.textContent = '';
         var top = make('div'); top.className = 't';
@@ -252,12 +260,35 @@
         setInterval(function () { if (!document.hidden) tick(); }, 800);
     }
 
+    // ---- 접수된 뒤: 웹앱 목록에서도 '조치완료' 로 (서버가 됐다고 답했을 때만 됐다고 말함) ----
+    async function tellApp(d) {
+        var hand = '신청이 접수됐어요. 웹앱으로 돌아가 [신청까지 끝나면 누르기]를 두 번 눌러 주세요';
+        if (!d.tok || !d.ids || !d.ids.length) { set(DONE, null); note(hand); return; }
+        note('신청이 접수됐어요. 웹앱에 표시하는 중...');
+        for (var i = 0; i < 3; i++) {
+            if (i) await new Promise(function (ok) { setTimeout(ok, 2500); });
+            try {
+                var r = await (await fetch(EXEC, { method: 'POST', redirect: 'follow', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: '__eapMwDone', args: [d.tok, d.ids] }) })).json();
+                if (r && r.ok && r.data) {
+                    set(DONE, null);
+                    var miss = r.data.missing || [];
+                    note(!miss.length ? '✓ 신청이 접수됐고 웹앱에도 조치완료로 표시했어요. 이 창은 닫아도 돼요'
+                        : '신청이 접수됐어요. ' + miss.join(', ') + ' 는 웹앱 목록에 없어 표시하지 못했어요 (다른 조인지 확인)');
+                    return;
+                }
+                if (r && /표시표/.test(r.error || '')) break;
+            } catch (e) { /* 통신이 끊김 → 다시 */ }
+        }
+        note(hand);
+    }
+
     ready(function () {
         // 전에 쓰던 '화면 구조 복사' 단추가 깔려 있으면 숨김
         setTimeout(function () { Array.prototype.forEach.call(document.documentElement.children, function (e) { if (e.shadowRoot && /화면 구조 복사|개 담음/.test(e.shadowRoot.textContent)) e.remove(); }); }, 1500);
         if ($('Cf_App_Form')) { applyPage(); return; }
         var d = get(DONE);
-        if (d && Date.now() - d.at < 10 * 60 * 1000) { set(DONE, null); note('신청이 접수됐어요. 웹앱으로 돌아가 [신청까지 끝나면 누르기]를 두 번 눌러 주세요'); return; }
+        if (d && Date.now() - d.at < 10 * 60 * 1000) { tellApp(d); return; }
         if ($('searchNo2') && $('searchBtn2')) setTimeout(searchPage, 300);   // 사이트 준비(jQuery ready)가 끝난 뒤
     });
 })();

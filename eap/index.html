@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>폰 등록 기능 설치</title>
+<title>폰 도우미 설치 (점검 등록 + 민원24)</title>
 <style>
   body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; background: #f3f4f6; color: #111; }
   main { max-width: 560px; margin: 0 auto; padding: 18px 16px 40px; }
@@ -30,13 +30,17 @@
   .btn.sec { background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
   .small { font-size: 13px; color: #6b7280; margin-top: 6px; }
   .after { background: #eff6ff; border-radius: 14px; padding: 14px; margin-top: 14px; font-size: 15px; }
+  .feat { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; font-size: 15px; box-shadow: 0 1px 2px #0001; }
+  .feat b { display: block; color: #1d4ed8; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <h1>폰 등록 기능 설치</h1>
-  <div class="sub">웹앱 [등록]에서 시간표를 짠 뒤 폰으로 바로 국가승강기정보센터 점검 등록을 하려면 처음 한 번만 설치해요. 연결 코드는 필요 없어요.</div>
+  <h1>폰 도우미 설치</h1>
+  <div class="sub"><b>두 기능이 하나로 합쳐져 있어요. 처음 한 번만 설치하면 둘 다 돼요.</b></div>
+  <div class="feat"><b>① 점검 등록</b>웹앱 [등록]에서 짠 시간표대로 국가승강기정보센터 자체점검 등록 칸을 채워요. 검사일정도 같이 받아요.</div>
+  <div class="feat"><b>② 민원24 제출</b>조건부합격 확인검사 신청에서 승강기 검색, 업체명·조치결과 입력, 사진 첨부를 도와요. 접수되면 웹앱에도 조치완료로 표시돼요.</div>
 
   <div id="state" class="state no">확인 중...</div>
 
@@ -53,8 +57,8 @@
       <li><b>사파리에서 Userscripts 켜기</b>
         설정 → 앱 → Safari → 확장 프로그램 → <b style="display:inline">Userscripts</b> 켜기 → '다른 웹 사이트' <b style="display:inline">허용</b>
         <div class="small">iOS 17 이하: 설정 → Safari → 확장 프로그램</div></li>
-      <li><b>등록 기능 설치</b>
-        <a class="btn inst" href="#">등록 기능 설치</a>
+      <li><b>도우미 설치</b>
+        <a class="btn inst" href="#">설치</a>
         <div class="small">열린 화면에서 주소창 옆 <b style="display:inline">퍼즐(확장) 버튼 → Userscripts</b> 를 누르면 [설치(Install)] 가 나와요.</div></li>
       <li><b>확인</b> 이 페이지를 새로고침 → 맨 위가 초록색 "✓ 설치됨" 이면 끝
         <button class="btn sec" onclick="location.reload()">새로고침</button></li>
@@ -71,8 +75,8 @@
       <li><b>Tampermonkey 넣기</b>
         Edge 아래 메뉴(≡) → 확장 → <b style="display:inline">Tampermonkey [받기]</b>
         <div class="small">Firefox 는 <a href="https://addons.mozilla.org/firefox/addon/tampermonkey/">여기서 Tampermonkey 추가</a>. '사용자 스크립트 허용'을 켜라고 나오면 켜기.</div></li>
-      <li><b>등록 기능 설치</b>
-        <a class="btn inst" href="#">등록 기능 설치</a>
+      <li><b>도우미 설치</b>
+        <a class="btn inst" href="#">설치</a>
         <div class="small">Tampermonkey 화면이 뜨면 [설치]</div></li>
       <li><b>확인</b> 이 페이지를 새로고침 → 맨 위가 초록색 "✓ 설치됨" 이면 끝
         <button class="btn sec" onclick="location.reload()">새로고침</button></li>
@@ -80,17 +84,18 @@
   </section>
 
   <div class="after">
-    <b>설치한 뒤 쓰는 법</b><br>
-    웹앱을 <b>설치한 그 브라우저</b>(아이폰 사파리 · 안드로이드 Edge)로 열고 [등록] → 시간표 → 아래 [전산 등록] → [수동/자동으로 시작]<br>
+    <b>설치한 뒤 쓰는 법</b> — 웹앱을 <b>설치한 그 브라우저</b>(아이폰 사파리 · 안드로이드 Edge)로 열어요.<br><br>
+    <b>① 점검 등록:</b> [등록] → 시간표 → 아래 [전산 등록] → [수동/자동으로 시작]<br>
     → 국가승강기정보센터 로그인만 하면 등록 화면으로 넘어가 바로 시작해요. 처음 한 번은 점검 시트와 자동으로 연결돼요. 등록하는 동안 검사일정도 뒤에서 받아 점검 시트에 넣어요.<br>
     검사일정만 새로 받을 때는 웹앱 [검사]·[일정] → [전산에서 새로 받기]를 누르면 돼요.<br>
+    <br><b>② 민원24 제출:</b> [검사] → 조치필요 줄의 [민원24 제출] → [민원24 열기] → 로그인하면 신청 화면까지 저절로 가요 → 사진 고르기 → [조치완료 확인 체크] → 휴대폰 인증 → [신청]. 휴대폰 인증과 [신청]은 직접 눌러요.<br><br>
     로그인할 때 폰이 비밀번호를 저장할지 물으면 <b>저장</b>해 두세요. 다음부터 지문·얼굴로 채워지고 [로그인]만 누르면 돼요 (비밀번호는 폰의 비밀번호 저장소에만 들어가고, 점검 시트나 웹앱에는 저장되지 않아요).
     <div class="small">홈 화면 아이콘으로 연 웹앱에서는 버튼이 안 될 수 있어요 → 브라우저에서 웹앱을 열어 주세요 (아이폰 iOS 26: 홈 화면에 추가할 때 '웹 앱으로 열기' 끄기).</div>
   </div>
 </main>
 <script>
   // [v7.9] 설치 파일 주소 · 지금 올라가 있는 버전 (같은 사이트에 있는 .user.js 머리말에서 읽음)
-  var US = 'Elevator_Auto_Pro_phone.user.js';
+  var US = 'Elevator_Auto_Pro_all.user.js';   // 점검 등록 + 민원24 제출
   var ua = navigator.userAgent || '';
   var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   var android = /Android/.test(ua);
@@ -119,8 +124,8 @@
     fetch(US + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
       var m = /@version\s+([\d.]+)/.exec(t); return m ? m[1] : '';
     }, function () { return ''; }).then(function (latest) {
-      if (have && latest && older(have, latest)) { st.className = 'state no'; st.textContent = '설치됨 (' + have + ') — 새 버전 ' + latest + ' 이 있어요 → 아래 [등록 기능 설치]를 다시 누르면 업데이트'; }
-      else if (have) { st.className = 'state ok'; st.textContent = '✓ 설치됨 (' + have + ') — 이 폰은 준비 끝! 웹앱 [등록] → [전산 등록]'; }
+      if (have && latest && older(have, latest)) { st.className = 'state no'; st.textContent = '설치됨 (' + have + ') — 새 버전 ' + latest + ' 이 있어요 → 아래 [설치]를 한 번 누르면 바뀌어요 (① 점검 등록 + ② 민원24)'; }
+      else if (have) { st.className = 'state ok'; st.textContent = '✓ 설치됨 (' + have + ') — 점검 등록 · 민원24 둘 다 준비 끝!'; if (/^1\.[01]$/.test(document.documentElement.getAttribute('data-eap-mw') || '')) st.textContent += ' 따로 깔았던 "민원24 확인검사 도우미"는 이제 지워 주세요 (Tampermonkey → 휴지통)'; }
       else if (chromeAndroid) { st.className = 'state bad'; st.textContent = '지금 브라우저(크롬)는 안 돼요 → Edge 로'; }
       else { st.className = 'state no'; st.textContent = '아직 설치 안 됨 — 아래 순서대로 (3~4번 누르면 끝)' + (latest ? ' · 최신 ' + latest : ''); }
     });
