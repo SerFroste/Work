@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         민원24 화면 구조 복사 (한 번 쓰고 지움)
 // @namespace    elevator-auto-pro-minwon-look
-// @version      1.0
+// @version      1.1
 // @description  민원24 신청 화면에 어떤 칸이 있는지만 글로 복사 — 적은 값·이름·전화번호는 담지 않고, 어디로도 보내지 않음
 // @match        https://minwon.koelsa.or.kr/portal/*
+// @match        https://serfroste.github.io/Work/eap/mw.html*
 // @run-at       document-idle
 // @noframes
 // @grant        none
@@ -14,6 +15,7 @@
  */
 (function () {
     'use strict';
+    if (location.hostname === 'serfroste.github.io') { document.documentElement.setAttribute('data-eap-mwlook', '1'); return; }   // 안내 화면에 '설치됨' 표시만
     if (/\/portal\/(login|user\/|main)/.test(location.pathname)) return;   // 로그인·회원정보 화면에서는 안 함
     var KEY = 'EAP_MW_LOOK';
 

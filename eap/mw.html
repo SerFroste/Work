@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>민원24 화면 구조 복사</title>
+<style>
+  body { font-family: -apple-system, "Noto Sans KR", sans-serif; margin: 0; padding: 20px 16px 40px; background: #f3f4f6; color: #111827; line-height: 1.5; }
+  h1 { font-size: 21px; margin: 0 0 12px; }
+  .box { background: #fff; border-radius: 14px; padding: 16px; margin-top: 12px; }
+  .box b.n { color: #2563eb; }
+  .btn { display: block; margin-top: 12px; padding: 15px; border-radius: 12px; background: #2563eb; color: #fff; text-align: center; text-decoration: none; font-weight: 700; font-size: 17px; }
+  .ok { color: #15803d; font-weight: 700; }
+  .small { font-size: 14px; color: #6b7280; margin-top: 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>민원24 화면 구조 복사</h1>
+<!-- 유저스크립트는 템퍼몽키가 있는 Edge 에서만 깔림 → 다른 브라우저(카톡·Claude 앱 포함)로 열렸으면 Edge 로 넘김 -->
+<div class="box" id="edge" hidden><b>먼저 Edge로 열어야 해요</b>
+  <a class="btn" href="intent://serfroste.github.io/Work/eap/mw.html#Intent;scheme=https;package=com.microsoft.emmx;end">Edge로 열기</a></div>
+<div id="steps">
+  <div class="box"><b class="n">1.</b> <b>설치</b> <span id="done" class="ok" hidden>✓ 설치됐어요</span>
+    <div id="inst"><a class="btn" id="instBtn" href="mw_look.user.js">설치하기</a>
+    <div class="small">템퍼몽키 화면이 열리면 [설치]를 누르고 이 화면으로 돌아오세요.</div></div></div>
+  <div class="box"><b class="n">2.</b> <b>민원24 열고 로그인</b>
+    <a class="btn" href="https://minwon.koelsa.or.kr/portal/CfApp.do?menuCd=0202000000" target="_blank" rel="noopener">신청 화면 열기</a>
+    <div class="small">로그인하면 신청 화면으로 가요.</div></div>
+  <div class="box"><b class="n">3.</b> <b>왼쪽 아래 파란 [화면 구조 복사] 누르기</b>
+    <div class="small">신청 화면이 나오면 한 번, 승강기를 조회해 사진 올리는 칸이 나오면 한 번 더. [신청]은 누르지 마세요.</div></div>
+  <div class="box"><b class="n">4.</b> <b>Claude 대화에 붙여넣기</b></div>
+</div>
+<script>
+  var edge = /EdgA/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
+  document.getElementById('edge').hidden = !android || edge;
+  document.getElementById('steps').hidden = android && !edge;
+  document.getElementById('instBtn').href = 'mw_look.user.js?v=' + Date.now();
+  var asked = false;
+  function check() {
+    var have = !!document.documentElement.getAttribute('data-eap-mwlook');
+    document.getElementById('done').hidden = !have;
+    document.getElementById('inst').hidden = have;
+    return have;
+  }
+  setTimeout(check, 300); setTimeout(check, 1200);
+  document.getElementById('instBtn').addEventListener('click', function () { asked = true; });
+  // 설치하고 돌아오면 다시 열어서 설치 표시를 확인
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && asked && !check()) location.reload(); });
+</script>
+</body>
+</html>
