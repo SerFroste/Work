@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.5
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.5 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9.6
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.6 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/*
 // @match        https://www.elevator.go.kr/opn/MainPage.do*
 // @match        https://www.elevator.go.kr/wini/*
@@ -38,7 +38,7 @@
  * [v7.9 2026-12-16] 웹앱 [등록] → [전산 등록 시작] 이어 받기 (맨 아래 '웹앱에서 넘어온 요청')
  *   - 웹앱이 국가승강기정보센터를 주소 끝 #eapgo=…&m=수동/자동&d=날짜[&p=연결표] 로 엶 (키·연결 코드는 주소에 없음)
  *   - p(연결표) = 웹앱 서버가 10분 동안만 받아 주는 무작위 글자 → 웹앱 서버에 물어 그 조 연결 코드를 받아 저장 (처음 쓰는 폰도 붙여넣기 없음)
- *   - 로그인 화면 → 안내만 · 로그인된 다른 화면 → '승강기 자체점검 등록관리' 메뉴를 눌러 이동 · 등록관리 화면 → content.js 에 넘김
+ *   - 로그인 화면 → 안내만 (지나간 것을 기억) · 로그인 뒤 도착한 어느 화면이든 → '승강기 자체점검 등록관리' 메뉴를 눌러 이동 · 등록관리 화면 → content.js 에 넘김
  *   - 웹앱·설치 안내 화면(serfroste.github.io)에서는 "깔려 있음" 표시(data-eap-phone)만 하고 끝
  * [검사일정 새로 받기] 웹앱 [검사]·[일정] → [전산에서 새로 받기] 가 주소 끝 #eapcal=1[&p=연결표] 로 엶 → 로그인되면 바로 받고 결과를 띠로 알림 (등록은 시작하지 않음)
  * [로그인 화면] 칸마다 '아이디·비밀번호·문자 인증번호' 이름표(autocomplete)만 붙임 → 폰의 비밀번호 관리자가 알아보고 채워 줌
@@ -58,7 +58,7 @@
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.5";
+    var VER = "7.9.6";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -290,7 +290,7 @@
     // [v7.9] 웹앱에서 넘어온 요청 (#eapgo=…) — 위 머리말 참고
     // ============================================================
     var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님)
-    var K_INTENT = 'EAP_PHONE_INTENT', INTENT_MS = 10 * 60000;
+    var K_INTENT = 'EAP_PHONE_INTENT', INTENT_MS = 30 * 60000;   // 로그인(문자 인증 포함)이 오래 걸려도 이어 가게
     function intentGet() {
         try { var v = JSON.parse(sessionStorage.getItem(K_INTENT) || 'null'); return v && v.at && Date.now() - v.at < INTENT_MS ? v : null; } catch (e) { return null; }
     }
@@ -362,12 +362,30 @@
         } catch (e) {}
     }
     function domReady() { return new Promise(function (ok) { if (document.readyState !== 'loading') ok(); else document.addEventListener('DOMContentLoaded', function () { ok(); }); }); }
+    // 이 사이트가 연 작은 창(본인인증 등)은 요청까지 복사돼 열림 → 거기서는 화면을 옮기지 않음 (웹앱이 연 탭은 해당 없음)
+    var POPUP = false;
+    try { POPUP = !IN_FRAME && !!window.opener && window.opener.location.origin === location.origin; } catch (e) {}
+    // 로그인하는 중인 화면 (간편인증은 ?tx=… 가 붙은 화면이 로그인을 마저 끝냄 → 그 전에 옮기면 로그인이 안 됨)
+    var LOGIN_PAGE = /^\/(wini|oidc)\/|^\/opn\/login\//i.test(location.pathname) || /[?&]tx=/.test(location.search);
+    // 'in' 로그인됨 · 'out' [로그인] 버튼이 보임 · '' 모름 (첫 화면 /opn 과 업무 화면 /mng 은 로그아웃 버튼 모양이 다름)
+    function loginState() {
+        if (document.querySelector('a[href*="LogoutProc"],[onclick*="doLogout"],a[href*="doLogout"]')) return 'in';
+        return document.querySelector('a.ico_login,[onclick*="gnbLogin"]') ? 'out' : '';
+    }
+    // 로그인 화면을 지나감 → 기억해 두면, 그다음 어느 화면에 도착하든 이어 감
+    function sawLogin(it, save) { it.seen = 1; it.at = Date.now(); save(it); }
+    // 로그인 뒤 도착한 화면에서 업무 첫 화면으로 가도 되는지. 버튼으로 알 수 없어도 방금 로그인 화면을 지났으면 가 봄 (두 번까지 — 로그인이 안 됐으면 로그인 화면이 다시 나올 뿐)
+    function mayGo(it) {
+        if (loginState() === 'in') return true;
+        if (!it.seen || (it.back || 0) >= 2) return false;
+        it.back = (it.back || 0) + 1;
+        return true;
+    }
     // 로그인 안 된 화면 → 안내 · 로그인된 다른 화면 → 등록관리 메뉴 (사이트 메뉴 함수 그대로 = wccPrm 도 사이트가 붙임)
     function goRegister(it) {
-        if (/\/wini\/login\//i.test(location.pathname)) { banner('로그인하면 바로 자체점검 등록 화면으로 넘어가요'); return; }
+        if (LOGIN_PAGE) { sawLogin(it, intentSet); banner('로그인하면 바로 자체점검 등록 화면으로 넘어가요'); return; }
         var link = document.querySelector('a[onclick*="SelChkElvtrTargetL"]');
-        var logged = !!document.querySelector('a[href*="LogoutProc"]');
-        if (!link && !logged) { banner('로그인하면 바로 자체점검 등록 화면으로 넘어가요'); return; }
+        if (!link && !mayGo(it)) { banner('로그인하면 바로 자체점검 등록 화면으로 넘어가요'); return; }
         if (it.nav >= 4) { banner('등록 화면으로 자동으로 못 갔어요 — 메뉴에서 [승강기 자체점검 등록관리]를 눌러 주세요', 'err'); return; }
         it.nav++; intentSet(it);
         banner('자체점검 등록 화면으로 가는 중...');
@@ -379,16 +397,23 @@
             var n = document.getElementById(x[0]);
             if (n) { n.setAttribute('autocomplete', x[1]); if (x[0] === 'checkKey') n.setAttribute('inputmode', 'numeric'); }
         });
-        if (calGet()) banner('로그인하면 바로 검사일정을 받아요');
+        var c = calGet();
+        if (c) { sawLogin(c, calSet); banner('로그인하면 바로 검사일정을 받아요'); }
+    });
+    // [전산에서 새로 받기] 로 왔는데 로그인 뒤 첫 화면(/opn 등)에 도착함 → 받을 수 있는 업무 화면으로
+    else if (!IN_FRAME && !POPUP && !LOGIN_PAGE && !/^\/mng\//.test(location.pathname) && calGet()) domReady().then(function () {
+        var c = calGet();
+        if (c && mayGo(c)) { calSet(c); location.href = '/mng/MainPage.do'; }
     });
     var intent = IN_FRAME ? null : readHash();
-    if (intent) intentSet(intent); else if (!IN_FRAME) intent = intentGet();
+    if (intent) intentSet(intent); else if (!IN_FRAME && !POPUP) intent = intentGet();
     if (intent && LIST_PAGE && !intent.p) {   // 등록관리 화면 → content.js 가 대기 목록을 받은 뒤 처리 (한 번만)
-        window.__EAP_INTENT__ = { m: intent.m, d: intent.d, at: intent.at };
+        window.__EAP_INTENT__ = { m: intent.m, d: intent.d, at: Date.now() };   // 여기 온 때부터 셈 (로그인에 걸린 시간은 빼고)
         intentSet(null);
     } else if (intent && !(REG_PAGE && !LIST_PAGE)) {
         (async function () {
             await domReady();
+            if (LOGIN_PAGE) sawLogin(intent, intentSet);   // 연결하는 사이 로그인을 눌러 화면이 넘어가도 기억하게 먼저
             if (intent.p) {   // 처음 쓰는 폰: 연결표로 연결 (실패하면 다음 화면에서 한 번 더 — 연결표는 10분 동안 됨)
                 banner('점검 시트와 연결하는 중...');
                 try {
@@ -397,8 +422,14 @@
                     banner(nm + ' 에 연결했어요', 'ok');
                 } catch (e) {
                     logErr('연결표', e && e.message);
+                    var dead = /맞지 않아요|받지 않아요/.test(String(e && e.message));
+                    if (dead && (await getConns()).length) {   // 전에 연결해 둔 폰이면 그 연결로 계속
+                        intent.p = ''; intentSet(intent);
+                        if (LIST_PAGE) location.reload(); else goRegister(intent);
+                        return;
+                    }
                     banner('시트 연결 실패: ' + (e && e.message) + ' — 웹앱에서 [전산 등록 시작]을 다시 눌러 주세요', 'err');
-                    if (/맞지 않아요|받지 않아요/.test(String(e && e.message))) { intent.p = ''; intentSet(intent); }
+                    if (dead) { intent.p = ''; intentSet(intent); }
                     return;
                 }
                 if (LIST_PAGE) { location.reload(); return; }   // 대기 창이 새 연결로 다시 받음
@@ -677,7 +708,7 @@
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.5) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.6) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;

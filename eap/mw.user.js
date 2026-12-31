@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         민원24 확인검사 도우미
 // @namespace    elevator-auto-pro-minwon
-// @version      1.2
+// @version      1.3
 // @description  조건부합격(보완) 확인검사 신청 화면에서 승강기번호·사진·조치결과 입력을 도와줌 (휴대폰 인증·[신청]은 사람이 직접)
-// @match        https://minwon.koelsa.or.kr/portal/*
+// @match        https://minwon.koelsa.or.kr/*
 // @match        https://serfroste.github.io/Work/*
 // @run-at       document-start
 // @inject-into  page
@@ -26,7 +26,7 @@
     if (window.top !== window || window.__EAP_MW__) return;   // 틀 안에서는 안 함 · 따로 깔린 것과 합친 것이 같이 있어도 한 번만
     window.__EAP_MW__ = 1;
     var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님 · shim.js 와 같음)
-    var VER = '1.2', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
+    var VER = '1.3', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
     var MAX_FILES = 5, MAX_PER = 4;   // 민원24 첨부 칸 수 · 한 장에 모을 사진 수
 
     if (location.hostname === 'serfroste.github.io') {   // 웹앱·설치 화면: 깔려 있다는 표시만
@@ -289,6 +289,17 @@
         if ($('Cf_App_Form')) { applyPage(); return; }
         var d = get(DONE);
         if (d && Date.now() - d.at < 10 * 60 * 1000) { tellApp(d); return; }
+        // 로그인 화면이 나왔으면 하던 일을 처음부터 다시 하도록 기억 → 로그인 뒤 어느 화면(첫 화면 등)에 도착하든 신청 화면으로 이어 감
+        var path = location.pathname;
+        if (want && (/^\/portal\/(login\.do|orgLogin\.do|user\/)/.test(path) || /[?&]tx=/.test(location.search))) { want.seen = 1; want.searched = false; want.at = Date.now(); set(KEY, want); return; }
+        var popup = false; try { popup = !!window.opener && window.opener.location.origin === location.origin; } catch (e) {}   // 이 사이트가 연 본인인증 창에서는 옮기지 않음
+        if (want && !want.searched && !popup && !/^\/(portal\/CfApp\.do|NICE\/|loginProcess|oidc\/)/i.test(path) && (want.back || 0) < 2 &&
+            (want.seen || document.querySelector('[onclick*="onLogout"]'))) {
+            want.back = (want.back || 0) + 1; set(KEY, want);
+            note('확인검사 신청 화면으로 가는 중...');
+            location.href = '/portal/CfApp.do?menuCd=0202000000';
+            return;
+        }
         if ($('searchNo2') && $('searchBtn2')) setTimeout(searchPage, 300);   // 사이트 준비(jQuery ready)가 끝난 뒤
     });
 })();

@@ -125,11 +125,16 @@
       var m = /@version\s+([\d.]+)/.exec(t); return m ? m[1] : '';
     }, function () { return ''; }).then(function (latest) {
       if (have && latest && older(have, latest)) { st.className = 'state no'; st.textContent = '설치됨 (' + have + ') — 새 버전 ' + latest + ' 이 있어요 → 아래 [설치]를 한 번 누르면 바뀌어요 (① 점검 등록 + ② 민원24)'; }
-      else if (have) { st.className = 'state ok'; st.textContent = '✓ 설치됨 (' + have + ') — 점검 등록 · 민원24 둘 다 준비 끝!'; if (/^1\.[01]$/.test(document.documentElement.getAttribute('data-eap-mw') || '')) st.textContent += ' 따로 깔았던 "민원24 확인검사 도우미"는 이제 지워 주세요 (Tampermonkey → 휴지통)'; }
+      else if (have && !document.documentElement.getAttribute('data-eap-mw')) { st.className = 'state no'; st.textContent = '점검 등록만 있어요 — 아래 [설치]를 한 번 누르면 민원24 도 같이 들어가요'; }
+      else if (have) { st.className = 'state ok'; st.textContent = '✓ 설치됨 (' + have + ') — 점검 등록 · 민원24 둘 다 준비 끝! 웹앱 화면으로 돌아가면 돼요'; if (/^1\.[01]$/.test(document.documentElement.getAttribute('data-eap-mw') || '')) st.textContent += ' 따로 깔았던 "민원24 확인검사 도우미"는 이제 지워 주세요 (Tampermonkey → 휴지통)'; }
       else if (chromeAndroid) { st.className = 'state bad'; st.textContent = '지금 브라우저(크롬)는 안 돼요 → Edge 로'; }
       else { st.className = 'state no'; st.textContent = '아직 설치 안 됨 — 아래 순서대로 (3~4번 누르면 끝)' + (latest ? ' · 최신 ' + latest : ''); }
     });
   }
+  // [설치]를 누르고 돌아오면 저절로 새로 열어 설치됐는지 보여 줌
+  var asked = 0;
+  Array.prototype.forEach.call(document.querySelectorAll('a.inst'), function (a) { a.addEventListener('click', function () { asked = Date.now(); }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && asked && Date.now() - asked > 1500) location.reload(); });
   // 유저스크립트가 표시를 붙이는 때를 조금 기다렸다가 확인
   setTimeout(check, 400);
 </script>
