@@ -23,23 +23,24 @@
   <a class="btn" href="intent://serfroste.github.io/Work/eap/mw.html#Intent;scheme=https;package=com.microsoft.emmx;end">Edge로 열기</a></div>
 <div id="steps">
   <div class="box"><b class="n">1.</b> <b>설치</b> <span id="done" class="ok" hidden>✓ 설치됐어요</span>
+    <div class="small" id="again" hidden><a href="mw.user.js" id="againBtn">최신으로 다시 받기</a></div>
     <div id="inst"><a class="btn" id="instBtn" href="mw.user.js">설치하기</a>
     <div class="small">설치 화면이 열리면 [설치]를 누르고 이 화면으로 돌아오세요. 한 번만 하면 돼요.</div></div></div>
   <div class="box"><b class="n">2.</b> <b>웹앱에서 쓰기</b>
     <div class="small">쓰던 웹앱을 <b>이 브라우저</b>로 열고(열려 있었으면 새로고침) [검사] → 조치필요 줄의 <b>[민원24 제출]</b> → [민원24 열기]. 로그인하면 신청 화면까지 저절로 가요.</div></div>
   <div class="box"><b>직접 하는 것</b>
-    <div class="small">사진 고르기 · 휴대폰 인증 · 완료 확인 체크 · 마지막 [신청]. 도우미는 [신청]을 누르지 않아요.</div></div>
+    <div class="small">사진 고르기 · [조치완료 확인 체크] · 휴대폰 인증 · 마지막 [신청]. 도우미는 [신청]을 누르지 않아요.</div></div>
 </div>
 <script>
   var edge = /EdgA/.test(navigator.userAgent), android = /Android/.test(navigator.userAgent);
   document.getElementById('edge').hidden = !android || edge;
   document.getElementById('steps').hidden = android && !edge;
-  document.getElementById('instBtn').href = 'mw.user.js?v=' + Date.now();
+  document.getElementById('instBtn').href = document.getElementById('againBtn').href = 'mw.user.js?v=' + Date.now();
   var asked = false;
   function check() {
     var have = !!document.documentElement.getAttribute('data-eap-mw');
     document.getElementById('done').hidden = !have;
-    document.getElementById('inst').hidden = have;
+    document.getElementById('inst').hidden = have; document.getElementById('again').hidden = !have;
     return have;
   }
   setTimeout(check, 300); setTimeout(check, 1200);

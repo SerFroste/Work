@@ -103,7 +103,7 @@
         Code.gs v6.6 (defItems) 와 같이 써야 함 · 항목을 아직 못 받은 승강기·예전 Code.gs 면 예전처럼 M열 글만
 
    [v6.5 변경사항] (2026-12-06) — 바뀐 곳마다 "[v6.5]" 주석
-     1) [검사] '조치완료' 버튼: L열이 '▶조치필요'(아직 조건부·불합격·보완 상태)인 승강기 줄에 [조치 끝나면 누르기]
+     1) [검사] '조치완료' 버튼: L열이 '▶조치필요'(아직 조건부·불합격·보완 상태)인 승강기 줄에 [신청까지 끝나면 누르기]
         → 두 번 누르면(잘못 누름 방지) '✓조치완료 · 날짜' (준비 대상 목록에서 빠짐) · '✓조치완료' 줄에는 [되돌리기] ('지적 있음'·'전체'에서 보임)
         Code.gs v6.5 setInspAction 과 같이 써야 함 (예전 Code.gs 면 버튼이 안 보임 — 지적 검사일을 안 보내서)
 
@@ -936,7 +936,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.4] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.5] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -987,7 +987,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.4' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.5' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2736,8 +2736,8 @@ function __startApp() {
     const ap = it.prep || '';
     if (it.issueDate && (ap.indexOf('▶조치필요') === 0 || ap.indexOf('✓조치완료') === 0)) {
       const isDone = ap.indexOf('✓조치완료') === 0;
-      const ab = el('button', 'act-btn' + (isDone ? ' undo' : ''), isDone ? '되돌리기' : '조치 끝나면 누르기');   // ✓·완료 글자를 넣지 않음 — 이미 끝난 것으로 읽힘
-      ab.setAttribute('aria-label', isDone ? '조치완료 되돌리기' : '조치 끝나면 누르기');
+      const ab = el('button', 'act-btn' + (isDone ? ' undo' : ''), isDone ? '되돌리기' : '신청까지 끝나면 누르기');   // ✓·완료 글자를 넣지 않음 — 이미 끝난 것으로 읽힘
+      ab.setAttribute('aria-label', isDone ? '조치완료 되돌리기' : '신청까지 끝나면 누르기');
       ab.onclick = () => setInspActionDone(it, !isDone, ab);
       if (!isDone && mwCanSubmit(it)) {
         const mb = el('button', 'act-btn mw', '민원24 제출');
@@ -2805,7 +2805,7 @@ function __startApp() {
 
       sheet.appendChild(el('div', 'mw-step', '3. 민원24에서 확인검사 신청'));
       sheet.appendChild(el('div', 'readonly', helper
-        ? '로그인하면 신청 화면까지 저절로 가요 → 사진 고르기 → 휴대폰 인증 → 완료 확인 체크 → [신청]. 안 넘어가면 번호를 붙여넣어 검색 (복사돼 있어요)'
+        ? '로그인하면 신청 화면까지 저절로 가요 → 사진 고르기 → 조치완료 확인 → 휴대폰 인증 → [신청]. 안 넘어가면 번호를 붙여넣어 검색 (복사돼 있어요)'
         : '로그인 → [승강기고유번호] 쪽을 골라 번호 붙여넣기 → [검색하기] → 목록에서 [신청하기]'));
       const links = el('div', 'mw-links');
       const link = (txt, href, tab) => { const a = el('a', 'rg-go-link', txt); a.href = href; if (tab) { a.target = '_blank'; a.rel = 'noopener'; } links.appendChild(a); };
@@ -2825,7 +2825,7 @@ function __startApp() {
       acts.appendChild(go);
       sheet.appendChild(acts);
 
-      const done = el('button', 'act-btn', '신청까지 끝났으면 누르기');
+      const done = el('button', 'act-btn', '신청까지 끝나면 누르기');
       done.onclick = () => { const second = done.dataset.armed === '1'; setInspActionDone(it, true, done); if (second) closeV6Sheet(); };
       sheet.appendChild(done);
     });

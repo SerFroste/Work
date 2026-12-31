@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         민원24 확인검사 도우미
 // @namespace    elevator-auto-pro-minwon
-// @version      1.0
-// @description  조건부합격(보완) 확인검사 신청 화면에서 승강기번호·사진·조치결과 입력을 도와줌 (휴대폰 인증·완료 확인·[신청]은 사람이 직접)
+// @version      1.1
+// @description  조건부합격(보완) 확인검사 신청 화면에서 승강기번호·사진·조치결과 입력을 도와줌 (휴대폰 인증·[신청]은 사람이 직접)
 // @match        https://minwon.koelsa.or.kr/portal/*
 // @match        https://serfroste.github.io/Work/*
 // @run-at       document-start
@@ -13,15 +13,15 @@
 // @downloadURL  https://serfroste.github.io/Work/eap/mw.user.js
 // ==/UserScript==
 /*
- * 웹앱 [검사] → [민원24 제출] 이 주소 끝에 #eapcf=승강기번호 를 붙여 엶
+ * 웹앱 [검사] → [민원24 제출] 이 주소에 &eapcf=승강기번호 를 붙여 엶
  *   첫 화면: 승강기번호를 넣고 검색 → 결과가 한 건이면 다음 화면으로 (여러 건이면 사람이 고름)
- *   신청 화면: 그 승강기만 고름 · 유지관리업체 고름 · 사진 여러 장을 한 번에 (줄이고, 5칸을 넘으면 한 장에 모음) · 남은 일 안내
- * 하지 않는 일: 휴대폰 인증 · '보완조치가 완료되었습니다' 체크 · [신청] 누르기. 사진과 입력한 것은 민원24 말고 어디로도 보내지 않음
- * 저장하는 것: 업체명만 (이 폰 브라우저). 이름·전화번호는 저장하지 않음
+ *   신청 화면: 그 승강기만 고름 · 유지관리업체·업체명 넣음 · 빈 조치결과에 '조치완료' 미리 넣음 · 사진 여러 장을 한 번에 (줄이고, 5칸을 넘으면 한 장에 모음) · 남은 일 안내
+ * 하지 않는 일: 휴대폰 인증 · [신청] 누르기 · '보완조치가 완료되었습니다' 저절로 체크(사람이 [조치완료 확인 체크]를 누를 때만 함). 사진과 입력한 것은 민원24 말고 어디로도 보내지 않음
+ * 저장하는 것: 승강기번호만 (이 탭에서 30분). 이름·전화번호는 저장하지 않음
  */
 (function () {
     'use strict';
-    var VER = '1.0', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = 'EAP_CF_COMPANY', KEEP_MS = 30 * 60 * 1000;
+    var VER = '1.1', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
     var MAX_FILES = 5, MAX_PER = 4;   // 민원24 첨부 칸 수 · 한 장에 모을 사진 수
 
     if (location.hostname === 'serfroste.github.io') {   // 웹앱·설치 화면: 깔려 있다는 표시만
@@ -146,7 +146,6 @@
         if (hp) { hp.setAttribute('autocomplete', 'tel'); hp.setAttribute('inputmode', 'numeric'); }   // 폰 자동 입력이 알아보게 (값은 읽지 않음)
         if (code) { code.setAttribute('autocomplete', 'one-time-code'); code.setAttribute('inputmode', 'numeric'); }
         var rel = $('elvtr_relate_03'), co = $('elvtr_relate_etc');
-        if (co) co.addEventListener('change', function () { try { if (co.value.trim()) localStorage.setItem(COMPANY, co.value.trim()); } catch (e) {} });
 
         // 사이트는 같은 접수의 승강기를 모두 체크해 둠 → 웹앱에서 고른 승강기만 남김 (조치 안 한 호기까지 신청되지 않게)
         var boxes = function () { return Array.prototype.slice.call(document.querySelectorAll('input[name=elvtrUniqueNo]')); };
@@ -154,7 +153,7 @@
         // 사이트 준비가 끝난 뒤에 골라야 업체명 칸이 풀림 (승강기 목록이 떴으면 준비가 끝난 것)
         if (rel && !document.querySelector('input[name=elvtr_relate]:checked')) {
             rel.click();
-            try { if (co && !co.value) put(co, localStorage.getItem(COMPANY) || ''); } catch (e) {}
+            if (co && !co.value.trim()) put(co, COMPANY);
         }
         var others = 0, mine = want && $('chk_' + want.id), gone = !!want && (!mine || mine.disabled);   // gone: 이미 신청했거나 목록에 없음 → 옆 호기가 대신 신청되지 않게 모두 뺌
         if (want) boxes().forEach(function (b) { if (b !== mine && b.checked && !b.disabled) { b.click(); others++; } });
@@ -170,16 +169,14 @@
         top.appendChild(next); top.appendChild(hide);
         var body = make('div'), thumbs = make('div'), msg = make('div'), row = make('div'), row2 = make('div');
         thumbs.className = 'ph'; msg.className = 's'; row.className = 'r'; row2.className = 'r';
-        var pick = make('input'), cam = make('input');
-        [pick, cam].forEach(function (e) { e.type = 'file'; e.accept = 'image/*'; e.hidden = true; });
-        pick.multiple = true; cam.setAttribute('capture', 'environment');
-        var bPick = make('button', '사진 고르기 (여러 장)'), bCam = make('button', '찍기'), bFill = make('button', "빈 조치결과에 '조치완료' 넣기"), bGo = make('button', '남은 곳으로'); bGo.className = 'p';
-        row.appendChild(bPick); row.appendChild(bCam); row2.appendChild(bFill); row2.appendChild(bGo);
-        [thumbs, msg, row, row2, pick, cam].forEach(function (e) { body.appendChild(e); });
+        var pick = make('input');
+        pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true; pick.multiple = true;
+        var bPick = make('button', '사진 고르기 (여러 장)'), bFill = make('button', '조치완료 확인 체크'), bGo = make('button', '남은 곳으로'); bGo.className = 'p';
+        row.appendChild(bPick); row2.appendChild(bFill); row2.appendChild(bGo);
+        [thumbs, msg, row, row2, pick].forEach(function (e) { body.appendChild(e); });
         b.appendChild(top); b.appendChild(body);
         hide.onclick = function () { body.hidden = !body.hidden; hide.textContent = body.hidden ? '펴기' : '접기'; };
         bPick.onclick = function () { pick.click(); };
-        bCam.onclick = function () { cam.click(); };
 
         var err = '', busy = 0;
         function draw() {
@@ -207,10 +204,20 @@
             await update();
             if (bad || over) { err = (bad ? '열 수 없는 사진 ' + bad + '장은 뺐어요. ' : '') + (over ? '한 번에 ' + room() + '장까지예요 (' + over + '장 뺌)' : ''); tick(); }
         }
-        [pick, cam].forEach(function (e) { e.onchange = function () { var l = Array.prototype.slice.call(e.files); e.value = ''; if (l.length) addFiles(l); }; });
+        pick.onchange = function () { var l = Array.prototype.slice.call(pick.files); pick.value = ''; if (l.length) addFiles(l); };
 
         function blanks() { return Array.prototype.filter.call(document.querySelectorAll('#faillist input[type=text]'), function (e) { return shown(e) && !e.value.trim(); }); }
-        bFill.onclick = function () { blanks().forEach(function (e) { put(e, '조치완료'); }); tick(); };
+        // 처음 보이는 빈 칸에만 한 번 '조치완료' 를 미리 넣음 — 사람이 적은 글은 덮지 않고, 지운 칸도 다시 채우지 않음
+        function prefill() {
+            blanks().forEach(function (e) { if (!e.dataset.eapSeen) put(e, OK_TEXT); });
+            Array.prototype.forEach.call(document.querySelectorAll('#faillist input[type=text]'), function (e) { if (shown(e)) e.dataset.eapSeen = '1'; });
+        }
+        // 완료 확인 체크는 사람이 이 단추를 눌렀을 때만 (화면이 열릴 때 저절로 하지 않음)
+        bFill.onclick = function () {
+            blanks().forEach(function (e) { put(e, OK_TEXT); });
+            var c = $('checkconfirm'); if (c && !c.checked) c.click();
+            tick();
+        };
         // 남은 일: [글, 갈 곳]
         function left() {
             var l = [], on = boxes().filter(function (x) { return x.checked && !x.disabled; });
@@ -225,10 +232,12 @@
             return l;
         }
         function tick() {
+            if (!gone) prefill();
             var l = left(), used = fileInputs().filter(function (e) { return e.dataset.eap === '1'; }).length;
             next.textContent = busy ? '사진 넣는 중...' : l.length ? '남은 것: ' + l.map(function (x) { return x[0]; }).join(' · ') : '준비 끝 — [신청]을 직접 눌러 주세요';
             bGo.textContent = l.length ? '남은 곳으로' : '[신청] 있는 곳으로';
-            bFill.hidden = !blanks().length;
+            bFill.hidden = gone || !(blanks().length || ($('checkconfirm') && !$('checkconfirm').checked));
+            bFill.textContent = blanks().length ? "빈칸 '조치완료' + 확인 체크" : '조치완료 확인 체크';
             msg.className = err ? 'w' : 's';
             msg.textContent = err || (photos.length ? '사진 ' + photos.length + '장' + (photos.length > used ? ' → 첨부 ' + used + '개로 모음' : '') : '') ||
                 (others ? '같은 접수의 다른 승강기 ' + others + '대는 뺐어요. 같이 하려면 목록에서 체크' : '');
@@ -248,7 +257,7 @@
         setTimeout(function () { Array.prototype.forEach.call(document.documentElement.children, function (e) { if (e.shadowRoot && /화면 구조 복사|개 담음/.test(e.shadowRoot.textContent)) e.remove(); }); }, 1500);
         if ($('Cf_App_Form')) { applyPage(); return; }
         var d = get(DONE);
-        if (d && Date.now() - d.at < 10 * 60 * 1000) { set(DONE, null); note('신청이 접수됐어요. 웹앱으로 돌아가 [신청까지 끝났으면 누르기]를 두 번 눌러 주세요'); return; }
+        if (d && Date.now() - d.at < 10 * 60 * 1000) { set(DONE, null); note('신청이 접수됐어요. 웹앱으로 돌아가 [신청까지 끝나면 누르기]를 두 번 눌러 주세요'); return; }
         if ($('searchNo2') && $('searchBtn2')) setTimeout(searchPage, 300);   // 사이트 준비(jQuery ready)가 끝난 뒤
     });
 })();
