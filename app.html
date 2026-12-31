@@ -103,7 +103,7 @@
         Code.gs v6.6 (defItems) 와 같이 써야 함 · 항목을 아직 못 받은 승강기·예전 Code.gs 면 예전처럼 M열 글만
 
    [v6.5 변경사항] (2026-12-06) — 바뀐 곳마다 "[v6.5]" 주석
-     1) [검사] '조치완료' 버튼: L열이 '▶조치필요'(아직 조건부·불합격·보완 상태)인 승강기 줄에 [✓ 조치완료]
+     1) [검사] '조치완료' 버튼: L열이 '▶조치필요'(아직 조건부·불합격·보완 상태)인 승강기 줄에 [조치 끝나면 누르기]
         → 두 번 누르면(잘못 누름 방지) '✓조치완료 · 날짜' (준비 대상 목록에서 빠짐) · '✓조치완료' 줄에는 [되돌리기] ('지적 있음'·'전체'에서 보임)
         Code.gs v6.5 setInspAction 과 같이 써야 함 (예전 Code.gs 면 버튼이 안 보임 — 지적 검사일을 안 보내서)
 
@@ -404,6 +404,7 @@
     .b-fail { background: #fee2e2; color: #b91c1c; }
     .b-etc  { background: #f3f4f6; color: var(--muted); }
     .prep-text { color: var(--text); font-weight: 600; }
+    .prep-text.need { color: #dc2626; font-weight: 700; }   /* 아직 조치 전 — 눈에 띄게 */
     .defect-count { color: #c2410c; }
     .defect {
       margin-top: 4px; font-size: 0.8125rem; background: #fff7ed; color: #9a3412;
@@ -928,7 +929,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.0] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -979,7 +980,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.0' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.1' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2405,7 +2406,7 @@ function __startApp() {
   // 준비 대상 4묶음 (위에서부터 순서대로 보여줌)
   const INSP_SECTIONS = [
     { key: 'plan',  title: '검사 예정', sub: '검사예정일 입력됨' },
-    { key: 'act',   title: '조치 필요', sub: '조건부·불합격 — 서류·사진 제출 전 · 끝나면 [✓ 조치완료]' },   // [v6.5]
+    { key: 'act',   title: '조치 필요', sub: '조건부·불합격 — 서류·사진 제출 전' },
     { key: 'prep',  title: '검사 준비', sub: '유효기간 2~3개월 이내' },
     { key: 'check', title: '확인 필요', sub: '유효기간이 지났는데 새 검사 기록 없음' }
   ];
@@ -2431,7 +2432,56 @@ function __startApp() {
   function inspPrepText(it) {
     const t = it.prep || '';
     const p = parsePlan(it.plan);
+    if (t.indexOf('▶조치필요') === 0) return actDueText(t, it.expiry);
     return p && (!it.lastDate || p.date > it.lastDate) ? t.replace(/\s*·\s*예상\s[^·]*$/, '') : t;
+  }
+  // 검사준비 글 한 조각 ('▶조치필요'는 빨간색)
+  function prepNode(t) { return el('span', 'prep-text' + (t.indexOf('▶조치필요') === 0 ? ' need' : ''), t); }
+
+  // 조치 기한이 쉬는 날이면 그 전 마지막 평일도 같이: '▶조치필요 · 1/2(토)까지 · 평일은 12/31(목)까지'
+  function actDueText(t, end) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end || '')) return t;
+    const md = ds => calShort2(ds) + '(' + WEEKDAYS[new Date(ds + 'T00:00:00').getDay()] + ')';
+    const work = lastWorkday(end);
+    return t.replace(/\d{1,2}\/\d{1,2}까지/, md(end) + '까지' + (work !== end ? ' · 평일은 ' + md(work) + '까지' : ''));
+  }
+  function calShort2(ds) { return Number(ds.slice(5, 7)) + '/' + Number(ds.slice(8, 10)); }
+  function dayShift(ds, n) { const d = new Date(ds + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function lastWorkday(ds) { for (let i = 0; i < 15 && isRestDay(ds); i++) ds = dayShift(ds, -1); return ds; }
+
+  // 쉬는 날(토·일·공휴일·대체공휴일)인지 — 음력 명절은 브라우저의 음력 달력으로 계산해서 해마다 고칠 것이 없음
+  //   임시공휴일·선거일은 모름. 애매한 날(5/1 · 7/17)은 쉬는 날로 봄 → 기한을 늦게 알리는 일이 없게
+  const restYears = {};
+  function isRestDay(ds) {
+    const wd = new Date(ds + 'T00:00:00Z').getUTCDay();
+    if (wd === 0 || wd === 6) return true;
+    const y = ds.slice(0, 4);
+    return (restYears[y] || (restYears[y] = restDaysOf(Number(y)))).has(ds);
+  }
+  function restDaysOf(y) {
+    const groups = [];   // { days, sat: 토요일과 겹쳐도 대체공휴일이 생기는지 · none: 대체 없음 }
+    [['01-01', 'none'], ['03-01', 'sat'], ['05-01', 'sat'], ['05-05', 'sat'], ['06-06', 'none'], ['07-17', 'sat'],
+     ['08-15', 'sat'], ['10-03', 'sat'], ['10-09', 'sat'], ['12-25', 'sat']].forEach(x => groups.push({ days: [y + '-' + x[0]], rule: x[1] }));
+    try {
+      const f = new Intl.DateTimeFormat('en-u-ca-dangi', { month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+      for (let ds = y + '-01-15'; ds < y + '-10-15'; ds = dayShift(ds, 1)) {
+        const md = f.formatToParts(new Date(ds + 'T00:00:00Z')).filter(p => p.type === 'month' || p.type === 'day').map(p => p.value).join('/');
+        if (md === '1/1' || md === '8/15') groups.push({ days: [dayShift(ds, -1), ds, dayShift(ds, 1)], rule: 'sun' });
+        else if (md === '4/8') groups.push({ days: [ds], rule: 'sat' });
+      }
+    } catch (e) { /* 음력을 모르는 브라우저 → 양력 공휴일만 */ }
+    const out = new Set(), wdOf = ds => new Date(ds + 'T00:00:00Z').getUTCDay();
+    groups.forEach(g => g.days.forEach(d => out.add(d)));
+    groups.forEach((g, gi) => {
+      if (g.rule === 'none') return;
+      const hit = g.days.some(d => wdOf(d) === 0 || (g.rule === 'sat' && wdOf(d) === 6)
+        || groups.some((o, oi) => oi < gi && o.days.indexOf(d) !== -1));   // 다른 공휴일과 겹쳐도 (둘 중 하나만 대체)
+      if (!hit) return;
+      let d = dayShift(g.days[g.days.length - 1], 1);
+      while (out.has(d) || wdOf(d) === 0 || wdOf(d) === 6) d = dayShift(d, 1);
+      out.add(d);
+    });
+    return out;
   }
 
   function pad2(n) { return ('0' + n).slice(-2); }
@@ -2618,7 +2668,7 @@ function __startApp() {
     const meta = el('div', 'meta');
     meta.appendChild(el('span', '', g.items.length + '대'));
     const preps = Array.from(new Set(g.items.map(inspPrepText).filter(Boolean)));
-    if (preps.length === 1) meta.appendChild(el('span', 'prep-text', preps[0]));
+    if (preps.length === 1) meta.appendChild(prepNode(preps[0]));
     const defectCount = g.items.filter(it => it.defect).length;
     if (defectCount) meta.appendChild(el('span', 'defect-count', '지적 ' + defectCount + '대'));
     const plans = Array.from(new Set(g.items.filter(inspPlanLive).map(it => it.plan)));
@@ -2669,7 +2719,7 @@ function __startApp() {
     body.appendChild(line1);
 
     const line2 = el('div', 'meta');
-    if (it.prep) line2.appendChild(el('span', 'prep-text', inspPrepText(it)));
+    if (it.prep) line2.appendChild(prepNode(inspPrepText(it)));
     if (inspPlanLive(it)) line2.appendChild(planBadge(it.plan));
     if (line2.childNodes.length) body.appendChild(line2);
     const cyc = cycleBox([it]);   // [v8.3] 검사 주기
@@ -2679,8 +2729,8 @@ function __startApp() {
     const ap = it.prep || '';
     if (it.issueDate && (ap.indexOf('▶조치필요') === 0 || ap.indexOf('✓조치완료') === 0)) {
       const isDone = ap.indexOf('✓조치완료') === 0;
-      const ab = el('button', 'act-btn' + (isDone ? ' undo' : ''), isDone ? '되돌리기' : '✓ 조치완료');
-      ab.setAttribute('aria-label', isDone ? '조치완료 되돌리기' : '조치완료로 바꾸기');
+      const ab = el('button', 'act-btn' + (isDone ? ' undo' : ''), isDone ? '되돌리기' : '조치 끝나면 누르기');   // ✓·완료 글자를 넣지 않음 — 이미 끝난 것으로 읽힘
+      ab.setAttribute('aria-label', isDone ? '조치완료 되돌리기' : '조치 끝나면 누르기');
       ab.onclick = () => setInspActionDone(it, !isDone, ab);
       body.appendChild(ab);
     }
@@ -4846,7 +4896,7 @@ function __startApp() {
 
       const meta = el('div', 'cal-meta');
       const preps = Array.from(new Set(g.units.map(u => u.prep).filter(Boolean)));
-      if (preps.length === 1) meta.appendChild(el('span', 'prep-text', preps[0]));
+      if (preps.length === 1) meta.appendChild(prepNode(preps[0]));
       const past = [];
       g.units.forEach(u => (u.mw || []).forEach(x => { if (x.date) past.push(x); }));
       past.sort((a, b2) => b2.date.localeCompare(a.date));
