@@ -936,7 +936,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.3] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.4] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -987,7 +987,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.3' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.4' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2782,6 +2782,8 @@ function __startApp() {
     return /^(조건부|보완)/.test(it.result || '') && /^[\d.]+\s*(조건부합격|보완)[^:]*\(공단\)/.test(it.defect || '');
   }
   function openMwSubmit(it) {
+    // 이 폰에 '민원24 도우미'(유저스크립트가 이 화면에 표시를 붙임)가 있으면 번호 검색·사진 모으기를 그쪽이 해 줌 — 없어도 손으로 다 할 수 있음
+    const helper = !!document.documentElement.getAttribute('data-eap-mw');
     openV6Sheet(sheet => {
       const full = (it.isChild && it.parentName ? it.parentName + ' ' : '') + (it.name || '');
       sheet.appendChild(el('h2', '', '민원24 제출 · ' + full));
@@ -2802,19 +2804,23 @@ function __startApp() {
       sheet.appendChild(box);
 
       sheet.appendChild(el('div', 'mw-step', '3. 민원24에서 확인검사 신청'));
-      sheet.appendChild(el('div', 'readonly', '로그인 → [승강기고유번호] 쪽을 골라 번호 붙여넣기 → [검색하기] → 목록에서 [신청하기]'));
+      sheet.appendChild(el('div', 'readonly', helper
+        ? '로그인하면 신청 화면까지 저절로 가요 → 사진 고르기 → 휴대폰 인증 → 완료 확인 체크 → [신청]. 안 넘어가면 번호를 붙여넣어 검색 (복사돼 있어요)'
+        : '로그인 → [승강기고유번호] 쪽을 골라 번호 붙여넣기 → [검색하기] → 목록에서 [신청하기]'));
       const links = el('div', 'mw-links');
       const link = (txt, href, tab) => { const a = el('a', 'rg-go-link', txt); a.href = href; if (tab) { a.target = '_blank'; a.rel = 'noopener'; } links.appendChild(a); };
       link('기한 연장 신청', MW_EXTEND_URL, true);
       link('공단 전화 1566-1277', 'tel:1566-1277', false);
+      // 폰 등록 기능을 이미 쓰는 폰에만 보여 줌 (다른 사람에게는 설치 이야기를 꺼내지 않음)
+      if (!helper && document.documentElement.getAttribute('data-eap-phone')) link('번호·사진 자동으로 (선택)', 'https://serfroste.github.io/Work/eap/mw.html', true);
       sheet.appendChild(links);
 
       const acts = el('div', 'sheet-actions rg-go-acts');
       const x = el('button', '', '닫기');
       x.onclick = closeV6Sheet;
       acts.appendChild(x);
-      const go = el('a', 'rg-go-btn primary', '번호 복사하고 열기');   // 진짜 링크(a) → 폰에서 새 창이 막히지 않게
-      go.href = MW_APPLY_URL; go.target = '_blank'; go.rel = 'noopener';
+      const go = el('a', 'rg-go-btn primary', helper ? '민원24 열기' : '번호 복사하고 열기');   // 진짜 링크(a) → 폰에서 새 창이 막히지 않게
+      go.href = MW_APPLY_URL + '&eapcf=' + encodeURIComponent(it.id); go.target = '_blank'; go.rel = 'noopener';
       go.onclick = () => { try { navigator.clipboard.writeText(it.id).catch(() => {}); } catch (e) { /* 복사가 막힌 폰은 위 [복사] */ } };
       acts.appendChild(go);
       sheet.appendChild(acts);
