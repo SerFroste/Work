@@ -434,6 +434,13 @@
                border-radius: 8px; font-size: 0.8125rem; font-weight: 700; padding: 3px 10px; }
     .act-btn.undo { border-color: var(--line); background: var(--card); color: var(--muted); font-weight: 600; }
     .act-btn:disabled { opacity: .5; }
+    .act-btn.mw { border-color: var(--accent); background: #eff6ff; color: var(--accent); margin-right: 6px; }
+    .mw-step { margin-top: 14px; font-size: 0.875rem; font-weight: 700; }
+    .mw-id { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 8px 12px;
+             border: 1px solid var(--line); border-radius: 10px; font-size: 1.25rem; font-weight: 700; letter-spacing: .04em; }
+    .mw-id button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 8px; padding: 6px 12px; font-size: 0.875rem; font-weight: 700; }
+    .mw-defs { max-height: 32vh; overflow-y: auto; }
+    .mw-links { display: flex; flex-wrap: wrap; gap: 0 18px; }
     .act-btn.armed { background: #c2410c; color: #fff; border-color: #c2410c; }
     body.compact .act-btn { margin-top: 3px; padding: 1px 8px; }
     .plan-btn {
@@ -929,7 +936,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.1] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.2] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -980,7 +987,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.1' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.2' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2732,6 +2739,11 @@ function __startApp() {
       const ab = el('button', 'act-btn' + (isDone ? ' undo' : ''), isDone ? '되돌리기' : '조치 끝나면 누르기');   // ✓·완료 글자를 넣지 않음 — 이미 끝난 것으로 읽힘
       ab.setAttribute('aria-label', isDone ? '조치완료 되돌리기' : '조치 끝나면 누르기');
       ab.onclick = () => setInspActionDone(it, !isDone, ab);
+      if (!isDone && mwCanSubmit(it)) {
+        const mb = el('button', 'act-btn mw', '민원24 제출');
+        mb.onclick = () => openMwSubmit(it);
+        body.appendChild(mb);
+      }
       body.appendChild(ab);
     }
 
@@ -2759,6 +2771,58 @@ function __startApp() {
     btn.onclick = () => openPlanEditor([it], (it.isChild ? (it.parentName || '') + ' ' : '') + (it.name || ''));
     row.appendChild(btn);
     return row;
+  }
+
+  // 민원24 '조건부합격(보완) 확인검사' 제출 창 — 어느 폰에서나 됨 (설치할 것 없음)
+  //   · 공단이 검사한 조건부합격·보완만: 불합격은 검사를 다시 받아야 하고, 다른 검사기관 것은 민원24(공단) 대상인지 알 수 없음
+  //   · 신청 화면은 로그인해야 열림 (로그인하면 그 화면으로 바로 감). 사진 고르기·[신청]은 민원24 에서 사람이 직접
+  const MW_APPLY_URL = 'https://minwon.koelsa.or.kr/portal/CfApp.do?menuCd=0202000000';
+  const MW_EXTEND_URL = 'https://minwon.koelsa.or.kr/portal/contents.do?menuCd=0301030000';
+  function mwCanSubmit(it) {
+    return /^(조건부|보완)/.test(it.result || '') && /^[\d.]+\s*(조건부합격|보완)[^:]*\(공단\)/.test(it.defect || '');
+  }
+  function openMwSubmit(it) {
+    openV6Sheet(sheet => {
+      const full = (it.isChild && it.parentName ? it.parentName + ' ' : '') + (it.name || '');
+      sheet.appendChild(el('h2', '', '민원24 제출 · ' + full));
+      sheet.appendChild(prepNode(inspPrepText(it)));
+
+      sheet.appendChild(el('div', 'mw-step', '1. 승강기번호'));
+      const id = el('div', 'mw-id');
+      id.appendChild(el('span', '', it.id));
+      const cp = el('button', '', '복사');
+      cp.onclick = () => copyText(it.id, '승강기번호');
+      id.appendChild(cp);
+      sheet.appendChild(id);
+
+      sheet.appendChild(el('div', 'mw-step', '2. 조치하고 사진 찍을 항목'));
+      const box = el('div', 'mw-defs');
+      const items = (it.defItems || []).filter(x => !/권고/.test(x.k || ''));   // 권고는 꼭 고쳐야 하는 항목이 아님
+      box.appendChild(items.length ? defItemsBox(items) : el('div', 'defect', it.defect || ''));
+      sheet.appendChild(box);
+
+      sheet.appendChild(el('div', 'mw-step', '3. 민원24에서 확인검사 신청'));
+      sheet.appendChild(el('div', 'readonly', '로그인하면 신청 화면이 열려요. 승강기번호를 붙여넣고 사진을 올린 뒤 신청해 주세요.'));
+      const links = el('div', 'mw-links');
+      const link = (txt, href, tab) => { const a = el('a', 'rg-go-link', txt); a.href = href; if (tab) { a.target = '_blank'; a.rel = 'noopener'; } links.appendChild(a); };
+      link('기한 연장 신청', MW_EXTEND_URL, true);
+      link('공단 전화 1566-1277', 'tel:1566-1277', false);
+      sheet.appendChild(links);
+
+      const acts = el('div', 'sheet-actions rg-go-acts');
+      const x = el('button', '', '닫기');
+      x.onclick = closeV6Sheet;
+      acts.appendChild(x);
+      const go = el('a', 'rg-go-btn primary', '번호 복사하고 열기');   // 진짜 링크(a) → 폰에서 새 창이 막히지 않게
+      go.href = MW_APPLY_URL; go.target = '_blank'; go.rel = 'noopener';
+      go.onclick = () => { try { navigator.clipboard.writeText(it.id).catch(() => {}); } catch (e) { /* 복사가 막힌 폰은 위 [복사] */ } };
+      acts.appendChild(go);
+      sheet.appendChild(acts);
+
+      const done = el('button', 'act-btn', '신청까지 끝났으면 누르기');
+      done.onclick = () => { const second = done.dataset.armed === '1'; setInspActionDone(it, true, done); if (second) closeV6Sheet(); };
+      sheet.appendChild(done);
+    });
   }
 
   // [v6.5] '조치완료' ↔ 되돌리기 → 서버 setInspAction (L열 한 칸 + 숨김 탭 '조치기록')
