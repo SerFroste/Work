@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.8
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.8 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9.9
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.9 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/*
 // @match        https://www.elevator.go.kr/opn/MainPage.do*
 // @match        https://www.elevator.go.kr/wini/*
@@ -21,7 +21,7 @@
 // 받아 둔 판이 깨졌거나 시작하다 멈추면 지우고 깔려 있는 판으로 돌림. 접속 사이트(@match)가 바뀌는 업데이트만 Tampermonkey 에서 다시 설치해야 함
 (function (RUN) {
     if (window.__EAP_NEST__) { RUN(); return; }   // 받아 둔 판으로 불려 온 것 → 바로 실행
-    var VER = "7.9.8", URL_ = "https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js", KEY = 'EAP_SELF_' + "phone", GAP = 10 * 60 * 1000;
+    var VER = "7.9.9", URL_ = "https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js", KEY = 'EAP_SELF_' + "phone", GAP = 10 * 60 * 1000;
     function newer(a, b) {
         a = String(a).split('.'); b = String(b).split('.');
         for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d > 0; }
@@ -112,7 +112,7 @@
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.8";
+    var VER = "7.9.9";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -762,7 +762,7 @@
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.8) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.9) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
@@ -2383,4 +2383,4 @@ window.__EAP_CONTENT__ = 1;
 
 /*EAP_BODY_END*/
 });
-/*EAP_END 7.9.8*/
+/*EAP_END 7.9.9*/

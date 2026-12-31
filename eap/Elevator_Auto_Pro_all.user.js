@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.8
+// @version      7.9.9
 // @description  두 기능이 하나로: ① 점검 등록(국가승강기정보센터 자체점검 입력) ② 민원24 제출(조건부합격 확인검사 신청 입력)
 // @match        https://www.elevator.go.kr/*
 // @match        https://minwon.koelsa.or.kr/*
@@ -20,7 +20,7 @@
 // 받아 둔 판이 깨졌거나 시작하다 멈추면 지우고 깔려 있는 판으로 돌림. 접속 사이트(@match)가 바뀌는 업데이트만 Tampermonkey 에서 다시 설치해야 함
 (function (RUN) {
     if (window.__EAP_NEST__) { RUN(); return; }   // 받아 둔 판으로 불려 온 것 → 바로 실행
-    var VER = "7.9.8", URL_ = "https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_all.user.js", KEY = 'EAP_SELF_' + "all", GAP = 10 * 60 * 1000;
+    var VER = "7.9.9", URL_ = "https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_all.user.js", KEY = 'EAP_SELF_' + "all", GAP = 10 * 60 * 1000;
     function newer(a, b) {
         a = String(a).split('.'); b = String(b).split('.');
         for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d > 0; }
@@ -73,7 +73,8 @@ try {
  * 웹앱 [검사] → [민원24 제출] 이 주소에 &eapcf=승강기번호 를 붙여 엶
  *   첫 화면: 승강기번호를 넣고 검색 → 결과가 한 건이면 다음 화면으로 (여러 건이면 사람이 고름)
  *   신청 화면: 그 승강기만 고름 · 유지관리업체·업체명 넣음 · 빈 조치결과에 '조치완료' 미리 넣음 · 사진 여러 장을 한 번에 (줄이고, 5칸을 넘으면 한 장에 모음) · 남은 일 안내
- * 하지 않는 일: 휴대폰 인증 · [신청] 누르기 · '보완조치가 완료되었습니다' 저절로 체크(사람이 [조치완료 확인 체크]를 누를 때만 함). 사진과 적은 내용은 민원24 말고 어디로도 보내지 않음
+ *   '보완조치가 완료되었습니다' 도 처음 한 번 미리 체크 (사용자 결정). 웹앱에서 고른 승강기가 맞을 때만 하고, 사람이 풀면 다시 체크하지 않음
+ * 하지 않는 일: 휴대폰 인증 · [신청] 누르기. 사진과 적은 내용은 민원24 말고 어디로도 보내지 않음
  * 접수된 뒤: 신청한 승강기번호와 표시표(웹앱이 준 3시간짜리 무작위 글자)만 웹앱 서버로 보내 '조치완료' 로 바꿈. 실패하면 웹앱 버튼을 손으로
  * 저장하는 것: 승강기번호만 (이 탭에서 30분). 이름·전화번호는 저장하지 않음
  */
@@ -83,7 +84,7 @@ try {
     if (window.top !== window || window.__EAP_MW__) return;   // 틀 안에서는 안 함 · 따로 깔린 것과 합친 것이 같이 있어도 한 번만
     window.__EAP_MW__ = 1;
     var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님 · shim.js 와 같음)
-    var VER = '1.4', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
+    var VER = '1.5', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
     var MAX_FILES = 5, MAX_PER = 4;   // 민원24 첨부 칸 수 · 한 장에 모을 사진 수
 
     if (location.hostname === 'serfroste.github.io') {   // 웹앱·설치 화면: 깔려 있다는 표시만
@@ -277,7 +278,12 @@ try {
             blanks().forEach(function (e) { if (!e.dataset.eapSeen) put(e, OK_TEXT); });
             Array.prototype.forEach.call(document.querySelectorAll('#faillist input[type=text]'), function (e) { if (shown(e)) e.dataset.eapSeen = '1'; });
         }
-        // 완료 확인 체크는 사람이 이 단추를 눌렀을 때만 (화면이 열릴 때 저절로 하지 않음)
+        // 완료 확인도 화면이 열릴 때 한 번 미리 체크 — 웹앱에서 고른 승강기만 남았을 때만 (직접 연 화면은 여러 대가 한꺼번에 체크돼 있을 수 있음)
+        var preChecked = false;
+        if (want && !gone && mine.checked && document.querySelector('#faillist .elvtrinfo')) {
+            var c0 = $('checkconfirm');
+            if (c0 && !c0.checked) { c0.click(); preChecked = c0.checked; }
+        }
         bFill.onclick = function () {
             blanks().forEach(function (e) { put(e, OK_TEXT); });
             var c = $('checkconfirm'); if (c && !c.checked) c.click();
@@ -310,7 +316,7 @@ try {
             bFill.textContent = blanks().length ? "빈칸 '조치완료' + 확인 체크" : '조치완료 확인 체크';
             msg.className = err ? 'w' : 's';
             msg.textContent = err || (photos.length ? '사진 ' + photos.length + '장' + (photos.length > used ? ' → 첨부 ' + used + '개로 모음' : '') : '') ||
-                (others ? '같은 접수의 다른 승강기 ' + others + '대는 뺐어요. 같이 하려면 목록에서 체크' : '');
+                [preChecked && $('checkconfirm').checked ? '조치 완료 확인까지 미리 체크했어요' : '', others ? '같은 접수의 다른 승강기 ' + others + '대는 뺐어요. 같이 하려면 목록에서 체크' : ''].filter(Boolean).join(' · ');
         }
         bGo.onclick = function () {
             var l = left();
@@ -414,7 +420,7 @@ if (location.hostname !== 'minwon.koelsa.or.kr') {
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.8";
+    var VER = "7.9.9";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -1064,7 +1070,7 @@ if (location.hostname !== 'minwon.koelsa.or.kr') {
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.8) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.9) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
@@ -2687,4 +2693,4 @@ window.__EAP_CONTENT__ = 1;
 
 /*EAP_BODY_END*/
 });
-/*EAP_END 7.9.8*/
+/*EAP_END 7.9.9*/
