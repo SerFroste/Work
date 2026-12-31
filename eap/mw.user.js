@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         민원24 확인검사 도우미
 // @namespace    elevator-auto-pro-minwon
-// @version      1.3
+// @version      1.4
 // @description  조건부합격(보완) 확인검사 신청 화면에서 승강기번호·사진·조치결과 입력을 도와줌 (휴대폰 인증·[신청]은 사람이 직접)
 // @match        https://minwon.koelsa.or.kr/*
 // @match        https://serfroste.github.io/Work/*
@@ -26,7 +26,7 @@
     if (window.top !== window || window.__EAP_MW__) return;   // 틀 안에서는 안 함 · 따로 깔린 것과 합친 것이 같이 있어도 한 번만
     window.__EAP_MW__ = 1;
     var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님 · shim.js 와 같음)
-    var VER = '1.3', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
+    var VER = '1.4', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
     var MAX_FILES = 5, MAX_PER = 4;   // 민원24 첨부 칸 수 · 한 장에 모을 사진 수
 
     if (location.hostname === 'serfroste.github.io') {   // 웹앱·설치 화면: 깔려 있다는 표시만
@@ -179,7 +179,7 @@
         thumbs.className = 'ph'; msg.className = 's'; row.className = 'r'; row2.className = 'r';
         var pick = make('input');
         pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true; pick.multiple = true;
-        var bPick = make('button', '사진 고르기 (여러 장)'), bFill = make('button', '조치완료 확인 체크'), bGo = make('button', '남은 곳으로'); bGo.className = 'p';
+        var bPick = make('button', '사진 고르기 (여러 장)'), bFill = make('button', '조치완료 확인 체크'), bGo = make('button', '남은 곳으로');
         row.appendChild(bPick); row2.appendChild(bFill); row2.appendChild(bGo);
         [thumbs, msg, row, row2, pick].forEach(function (e) { body.appendChild(e); });
         b.appendChild(top); b.appendChild(body);
@@ -242,9 +242,14 @@
         function tick() {
             if (!gone) prefill();
             var l = left(), used = fileInputs().filter(function (e) { return e.dataset.eap === '1'; }).length;
-            next.textContent = busy ? '사진 넣는 중...' : l.length ? '남은 것: ' + l.map(function (x) { return x[0]; }).join(' · ') : '준비 끝 — [신청]을 직접 눌러 주세요';
-            bGo.textContent = l.length ? '남은 곳으로' : '[신청] 있는 곳으로';
+            next.textContent = busy ? '사진 넣는 중...' : l.length ? '남은 것: ' + l.map(function (x) { return x[0]; }).join(' · ') : '준비 끝 — [신청하기]를 직접 눌러 주세요';
+            // 지금 할 일의 단추만 파란색 — 사진·확인 체크는 그 단추가 바로 하고, 나머지는 있는 곳으로 데려감
+            var now = l.length ? l[0][0] : '';
             bFill.hidden = gone || !(blanks().length || ($('checkconfirm') && !$('checkconfirm').checked));
+            var doPick = now === '사진', doFill = !bFill.hidden && /^(조치결과|완료 확인 체크)/.test(now);
+            bGo.hidden = doPick || doFill;
+            bGo.textContent = now ? now.replace(/ \(.*/, '') + ' 칸으로' : '[신청하기] 있는 곳으로';
+            bPick.className = doPick ? 'p' : ''; bFill.className = doFill ? 'p' : ''; bGo.className = 'p';
             bFill.textContent = blanks().length ? "빈칸 '조치완료' + 확인 체크" : '조치완료 확인 체크';
             msg.className = err ? 'w' : 's';
             msg.textContent = err || (photos.length ? '사진 ' + photos.length + '장' + (photos.length > used ? ' → 첨부 ' + used + '개로 모음' : '') : '') ||
@@ -252,8 +257,7 @@
         }
         bGo.onclick = function () {
             var l = left();
-            var to = l.length ? (l.find(function (x) { return x[1]; }) || [])[1] : $('submit_btn');
-            if (l.length && l[0][0] === '사진' && !to) { pick.click(); return; }
+            var to = l.length ? l[0][1] : $('submit_btn');
             if (to) { to.scrollIntoView({ block: 'center' }); if (/INPUT/.test(to.tagName) && to.type === 'text' && !to.readOnly) to.focus({ preventScroll: true }); }
         };
         draw();

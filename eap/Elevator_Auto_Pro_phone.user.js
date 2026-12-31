@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.6
-// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.6 과 같은 코드 · 폰 안드로이드/아이폰)
+// @version      7.9.8
+// @description  점검 시트와 연결해 국가승강기정보센터 자체점검 등록 창 입력을 도와줌 (PC 확장 7.9.8 과 같은 코드 · 폰 안드로이드/아이폰)
 // @match        https://www.elevator.go.kr/mng/*
 // @match        https://www.elevator.go.kr/opn/MainPage.do*
 // @match        https://www.elevator.go.kr/wini/*
@@ -13,6 +13,60 @@
 // @updateURL    https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js
 // @downloadURL  https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js
 // ==/UserScript==
+
+// ---- 스스로 최신으로 (폰등록\loader.js) ----
+// 시작: 이 폰에 받아 둔 더 새 판이 있으면 그것을, 없으면 깔려 있는 판을 바로 돌림 (받기를 기다리지 않으므로 느려지지 않음)
+// 받기: 화면이 뜬 뒤 뒤에서 github.io 의 같은 파일을 확인(10분에 한 번) → 다음 화면부터 적용. 사이트마다 저장소가 따로라 각각 받음
+// 등록 창(화면 안 창·팝업)은 저장소가 아니라 연 화면과 같은 판을 씀 → 등록 도중에 판이 섞이지 않게
+// 받아 둔 판이 깨졌거나 시작하다 멈추면 지우고 깔려 있는 판으로 돌림. 접속 사이트(@match)가 바뀌는 업데이트만 Tampermonkey 에서 다시 설치해야 함
+(function (RUN) {
+    if (window.__EAP_NEST__) { RUN(); return; }   // 받아 둔 판으로 불려 온 것 → 바로 실행
+    var VER = "7.9.8", URL_ = "https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_phone.user.js", KEY = 'EAP_SELF_' + "phone", GAP = 10 * 60 * 1000;
+    function newer(a, b) {
+        a = String(a).split('.'); b = String(b).split('.');
+        for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d > 0; }
+        return false;
+    }
+    function read(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+    function verOf(t) { return (/\/\*EAP_END ([\d.]+)\*\/\s*$/.exec(t) || [])[1] || ''; }   // 끝까지 다 받은 것만 번호가 나옴
+
+    var host = null;
+    try { var h = window.top !== window ? window.parent : window.opener; if (h && h.location.origin === location.origin && h.__EAP_CODE_VER__) host = h; } catch (e) {}
+    var code = '', ver = VER;
+    if (host) { if (host.__EAP_CODE__) { code = host.__EAP_CODE__; ver = host.__EAP_CODE_VER__; } }
+    else { var saved = read(KEY), sv = verOf(saved); if (sv && newer(sv, VER)) { code = saved; ver = sv; } }
+
+    var done = false;
+    if (code) {
+        try {
+            var f = new Function(code);
+            window.__EAP_CODE__ = code; window.__EAP_CODE_VER__ = ver; window.__EAP_NEST__ = 1;
+            f(); done = true;
+        } catch (e) { if (!host) drop(); console.warn('[폰 도우미] 받아 둔 판을 쓰지 못해 깔려 있는 판으로 돌림: ' + (e && e.message || e)); }
+        window.__EAP_NEST__ = 0;
+    }
+    if (!done) { window.__EAP_CODE__ = ''; window.__EAP_CODE_VER__ = VER; RUN(); }
+
+    if (window.top !== window || host || location.protocol !== 'https:') return;
+    // 설치 화면이 '저절로 업데이트됨' 을 알 수 있게
+    if (location.hostname === 'serfroste.github.io') {
+        var mark = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-auto', '1'); return true; };
+        if (!mark()) { var mo = new MutationObserver(function () { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
+    }
+    function refresh() {
+        if (Math.abs(Date.now() - (+read(KEY + '_AT') || 0)) < GAP) return;
+        fetch(URL_, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+            var cut = t.indexOf('// ==/UserScript=='), v = verOf(t), hv = (/^\/\/ @version\s+([\d.]+)\s*$/m.exec(t.slice(0, cut)) || [])[1];
+            if (t.indexOf('// ==UserScript==') !== 0 || cut < 0 || !v || v !== hv) return;   // 도중에 끊겼거나 다른 글이면 버림
+            if (!newer(v, VER)) drop();
+            else if (v !== verOf(read(KEY))) { var b = t.slice(cut); new Function(b); localStorage.setItem(KEY, b); }
+            localStorage.setItem(KEY + '_AT', String(Date.now()));
+        }).catch(function () { /* 인터넷이 끊김·저장소가 가득 참 → 다음 화면에서 다시 */ });
+    }
+    setTimeout(refresh, 800);
+})(function () {
+/*EAP_BODY*/
 
 // 이 파일은 폰등록\build_userscript.py 가 만듦 — 직접 고치지 말고 확장 content.js / 폰등록\shim.js 를 고친 뒤 다시 만들기
 /**
@@ -58,7 +112,7 @@
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.6";
+    var VER = "7.9.8";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -708,7 +762,7 @@
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.6) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.8) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
@@ -2326,3 +2380,7 @@ window.__EAP_CONTENT__ = 1;
 })();
 
 })(); } catch (e) { console.warn('[Elevator Auto Pro 폰] ' + (e && e.message || e)); } }
+
+/*EAP_BODY_END*/
+});
+/*EAP_END 7.9.8*/

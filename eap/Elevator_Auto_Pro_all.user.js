@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Elevator Auto Pro 폰 등록
 // @namespace    elevator-auto-pro-phone
-// @version      7.9.7
+// @version      7.9.8
 // @description  두 기능이 하나로: ① 점검 등록(국가승강기정보센터 자체점검 입력) ② 민원24 제출(조건부합격 확인검사 신청 입력)
 // @match        https://www.elevator.go.kr/*
 // @match        https://minwon.koelsa.or.kr/*
@@ -12,6 +12,60 @@
 // @updateURL    https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_all.user.js
 // @downloadURL  https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_all.user.js
 // ==/UserScript==
+
+// ---- 스스로 최신으로 (폰등록\loader.js) ----
+// 시작: 이 폰에 받아 둔 더 새 판이 있으면 그것을, 없으면 깔려 있는 판을 바로 돌림 (받기를 기다리지 않으므로 느려지지 않음)
+// 받기: 화면이 뜬 뒤 뒤에서 github.io 의 같은 파일을 확인(10분에 한 번) → 다음 화면부터 적용. 사이트마다 저장소가 따로라 각각 받음
+// 등록 창(화면 안 창·팝업)은 저장소가 아니라 연 화면과 같은 판을 씀 → 등록 도중에 판이 섞이지 않게
+// 받아 둔 판이 깨졌거나 시작하다 멈추면 지우고 깔려 있는 판으로 돌림. 접속 사이트(@match)가 바뀌는 업데이트만 Tampermonkey 에서 다시 설치해야 함
+(function (RUN) {
+    if (window.__EAP_NEST__) { RUN(); return; }   // 받아 둔 판으로 불려 온 것 → 바로 실행
+    var VER = "7.9.8", URL_ = "https://serfroste.github.io/Work/eap/Elevator_Auto_Pro_all.user.js", KEY = 'EAP_SELF_' + "all", GAP = 10 * 60 * 1000;
+    function newer(a, b) {
+        a = String(a).split('.'); b = String(b).split('.');
+        for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d > 0; }
+        return false;
+    }
+    function read(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function drop() { try { localStorage.removeItem(KEY); } catch (e) {} }
+    function verOf(t) { return (/\/\*EAP_END ([\d.]+)\*\/\s*$/.exec(t) || [])[1] || ''; }   // 끝까지 다 받은 것만 번호가 나옴
+
+    var host = null;
+    try { var h = window.top !== window ? window.parent : window.opener; if (h && h.location.origin === location.origin && h.__EAP_CODE_VER__) host = h; } catch (e) {}
+    var code = '', ver = VER;
+    if (host) { if (host.__EAP_CODE__) { code = host.__EAP_CODE__; ver = host.__EAP_CODE_VER__; } }
+    else { var saved = read(KEY), sv = verOf(saved); if (sv && newer(sv, VER)) { code = saved; ver = sv; } }
+
+    var done = false;
+    if (code) {
+        try {
+            var f = new Function(code);
+            window.__EAP_CODE__ = code; window.__EAP_CODE_VER__ = ver; window.__EAP_NEST__ = 1;
+            f(); done = true;
+        } catch (e) { if (!host) drop(); console.warn('[폰 도우미] 받아 둔 판을 쓰지 못해 깔려 있는 판으로 돌림: ' + (e && e.message || e)); }
+        window.__EAP_NEST__ = 0;
+    }
+    if (!done) { window.__EAP_CODE__ = ''; window.__EAP_CODE_VER__ = VER; RUN(); }
+
+    if (window.top !== window || host || location.protocol !== 'https:') return;
+    // 설치 화면이 '저절로 업데이트됨' 을 알 수 있게
+    if (location.hostname === 'serfroste.github.io') {
+        var mark = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-auto', '1'); return true; };
+        if (!mark()) { var mo = new MutationObserver(function () { if (mark()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
+    }
+    function refresh() {
+        if (Math.abs(Date.now() - (+read(KEY + '_AT') || 0)) < GAP) return;
+        fetch(URL_, { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+            var cut = t.indexOf('// ==/UserScript=='), v = verOf(t), hv = (/^\/\/ @version\s+([\d.]+)\s*$/m.exec(t.slice(0, cut)) || [])[1];
+            if (t.indexOf('// ==UserScript==') !== 0 || cut < 0 || !v || v !== hv) return;   // 도중에 끊겼거나 다른 글이면 버림
+            if (!newer(v, VER)) drop();
+            else if (v !== verOf(read(KEY))) { var b = t.slice(cut); new Function(b); localStorage.setItem(KEY, b); }
+            localStorage.setItem(KEY + '_AT', String(Date.now()));
+        }).catch(function () { /* 인터넷이 끊김·저장소가 가득 참 → 다음 화면에서 다시 */ });
+    }
+    setTimeout(refresh, 800);
+})(function () {
+/*EAP_BODY*/
 
 // ==== 민원24 제출 (폰등록\민원24_도우미.user.js 그대로) ====
 try {
@@ -29,7 +83,7 @@ try {
     if (window.top !== window || window.__EAP_MW__) return;   // 틀 안에서는 안 함 · 따로 깔린 것과 합친 것이 같이 있어도 한 번만
     window.__EAP_MW__ = 1;
     var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';   // 폰 웹앱 서버 (공개 주소 — 키 아님 · shim.js 와 같음)
-    var VER = '1.3', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
+    var VER = '1.4', KEY = 'EAP_CF', DONE = 'EAP_CF_DONE', COMPANY = '도버엔지니어링', OK_TEXT = '조치완료', KEEP_MS = 30 * 60 * 1000;
     var MAX_FILES = 5, MAX_PER = 4;   // 민원24 첨부 칸 수 · 한 장에 모을 사진 수
 
     if (location.hostname === 'serfroste.github.io') {   // 웹앱·설치 화면: 깔려 있다는 표시만
@@ -182,7 +236,7 @@ try {
         thumbs.className = 'ph'; msg.className = 's'; row.className = 'r'; row2.className = 'r';
         var pick = make('input');
         pick.type = 'file'; pick.accept = 'image/*'; pick.hidden = true; pick.multiple = true;
-        var bPick = make('button', '사진 고르기 (여러 장)'), bFill = make('button', '조치완료 확인 체크'), bGo = make('button', '남은 곳으로'); bGo.className = 'p';
+        var bPick = make('button', '사진 고르기 (여러 장)'), bFill = make('button', '조치완료 확인 체크'), bGo = make('button', '남은 곳으로');
         row.appendChild(bPick); row2.appendChild(bFill); row2.appendChild(bGo);
         [thumbs, msg, row, row2, pick].forEach(function (e) { body.appendChild(e); });
         b.appendChild(top); b.appendChild(body);
@@ -245,9 +299,14 @@ try {
         function tick() {
             if (!gone) prefill();
             var l = left(), used = fileInputs().filter(function (e) { return e.dataset.eap === '1'; }).length;
-            next.textContent = busy ? '사진 넣는 중...' : l.length ? '남은 것: ' + l.map(function (x) { return x[0]; }).join(' · ') : '준비 끝 — [신청]을 직접 눌러 주세요';
-            bGo.textContent = l.length ? '남은 곳으로' : '[신청] 있는 곳으로';
+            next.textContent = busy ? '사진 넣는 중...' : l.length ? '남은 것: ' + l.map(function (x) { return x[0]; }).join(' · ') : '준비 끝 — [신청하기]를 직접 눌러 주세요';
+            // 지금 할 일의 단추만 파란색 — 사진·확인 체크는 그 단추가 바로 하고, 나머지는 있는 곳으로 데려감
+            var now = l.length ? l[0][0] : '';
             bFill.hidden = gone || !(blanks().length || ($('checkconfirm') && !$('checkconfirm').checked));
+            var doPick = now === '사진', doFill = !bFill.hidden && /^(조치결과|완료 확인 체크)/.test(now);
+            bGo.hidden = doPick || doFill;
+            bGo.textContent = now ? now.replace(/ \(.*/, '') + ' 칸으로' : '[신청하기] 있는 곳으로';
+            bPick.className = doPick ? 'p' : ''; bFill.className = doFill ? 'p' : ''; bGo.className = 'p';
             bFill.textContent = blanks().length ? "빈칸 '조치완료' + 확인 체크" : '조치완료 확인 체크';
             msg.className = err ? 'w' : 's';
             msg.textContent = err || (photos.length ? '사진 ' + photos.length + '장' + (photos.length > used ? ' → 첨부 ' + used + '개로 모음' : '') : '') ||
@@ -255,8 +314,7 @@ try {
         }
         bGo.onclick = function () {
             var l = left();
-            var to = l.length ? (l.find(function (x) { return x[1]; }) || [])[1] : $('submit_btn');
-            if (l.length && l[0][0] === '사진' && !to) { pick.click(); return; }
+            var to = l.length ? l[0][1] : $('submit_btn');
             if (to) { to.scrollIntoView({ block: 'center' }); if (/INPUT/.test(to.tagName) && to.type === 'text' && !to.readOnly) to.focus({ preventScroll: true }); }
         };
         draw();
@@ -356,7 +414,7 @@ if (location.hostname !== 'minwon.koelsa.or.kr') {
         try { window.opener = window.parent; } catch (e) {}
         try { window.close = function () { try { window.parent.__eapCloseFrame && window.parent.__eapCloseFrame(); } catch (e) {} }; } catch (e) {}
     }
-    var VER = "7.9.7";
+    var VER = "7.9.8";
     // [v7.9] 웹앱·설치 안내 화면: 이 기능이 깔려 있다는 표시만 (웹앱이 [전산 등록 시작]·설치 안내를 고를 때 봄)
     if (location.hostname === 'serfroste.github.io') {
         var mk = function () { var d = document.documentElement; if (!d) return false; d.setAttribute('data-eap-phone', VER); return true; };
@@ -1006,7 +1064,7 @@ if (location.hostname !== 'minwon.koelsa.or.kr') {
     window.__EAP_PHONE__ = 1;   // 바로 뒤 content.js 를 돌려도 된다는 표시 (PC 확장이 있어서 위에서 멈췄으면 안 붙음)
 })();
 
-// ==== 아래는 확장 content.js 그대로 (7.9.7) ====
+// ==== 아래는 확장 content.js 그대로 (7.9.8) ====
 if (window.__EAP_PHONE__) { try { (function () {
 if (window.__EAP_CONTENT__) throw new Error('Elevator Auto Pro: 이미 실행 중 (확장·유저스크립트 중복)');   // [v7.8]
 window.__EAP_CONTENT__ = 1;
@@ -2626,3 +2684,7 @@ window.__EAP_CONTENT__ = 1;
 })(); } catch (e) { console.warn('[Elevator Auto Pro 폰] ' + (e && e.message || e)); } }
 
 }
+
+/*EAP_BODY_END*/
+});
+/*EAP_END 7.9.8*/
