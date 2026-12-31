@@ -936,7 +936,7 @@
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.2] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.3] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -987,7 +987,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.2' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.3' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -2802,7 +2802,7 @@ function __startApp() {
       sheet.appendChild(box);
 
       sheet.appendChild(el('div', 'mw-step', '3. 민원24에서 확인검사 신청'));
-      sheet.appendChild(el('div', 'readonly', '로그인하면 신청 화면이 열려요. 승강기번호를 붙여넣고 사진을 올린 뒤 신청해 주세요.'));
+      sheet.appendChild(el('div', 'readonly', '로그인 → [승강기고유번호] 쪽을 골라 번호 붙여넣기 → [검색하기] → 목록에서 [신청하기]'));
       const links = el('div', 'mw-links');
       const link = (txt, href, tab) => { const a = el('a', 'rg-go-link', txt); a.href = href; if (tab) { a.target = '_blank'; a.rel = 'noopener'; } links.appendChild(a); };
       link('기한 연장 신청', MW_EXTEND_URL, true);
