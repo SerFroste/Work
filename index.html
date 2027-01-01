@@ -435,31 +435,6 @@
     .act-btn.undo { border-color: var(--line); background: var(--card); color: var(--muted); font-weight: 600; }
     .act-btn:disabled { opacity: .5; }
     .act-btn.mw { border-color: var(--accent); background: #eff6ff; color: var(--accent); margin-right: 6px; }
-    /* 갇힘 보고 · 조치 보고서 */
-    .rep-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
-    .rep-two.rep-gap { margin-top: 14px; align-items: start; }
-    .rep-two > div { min-width: 0; }
-    .rep-seg { display: flex; gap: 8px; }
-    .rep-seg button, .rep-main, .rep-sub, .rep-phb { min-height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 0.9375rem; font-weight: 700; padding: 6px 10px; }
-    .rep-seg button { flex: 1; font-weight: 400; }
-    .rep-seg button.on { border: 2px solid var(--accent); background: #eff6ff; color: var(--accent); font-weight: 700; }
-    .rep-main, .rep-sub, .rep-phb { width: 100%; }
-    .rep-main { margin-top: 16px; background: var(--accent); border-color: var(--accent); color: #fff; }
-    .rep-two .rep-main { margin-top: 0; }
-    .rep-main:disabled { opacity: .5; }
-    .rep-main + .rep-sub, .rep-sub + .rep-sub, .mw-links + .rep-sub { margin-top: 8px; }
-    .rep-two .rep-sub { margin-top: 0; }
-    .rep-hits button { display: block; width: 100%; text-align: left; padding: 11px 12px; border: 1px solid var(--line); border-top: 0; background: #f8fafc; color: var(--text); font: inherit; font-size: 0.9375rem; }
-    .rep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; margin-top: 6px; }
-    .rep-grid div { position: relative; }
-    .rep-grid img { display: block; width: 100%; height: 74px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
-    .rep-grid button { position: absolute; top: 0; right: 0; width: 30px; height: 30px; border: 0; border-radius: 0 8px 0 8px; background: rgba(0,0,0,.65); color: #fff; font-size: 16px; }
-    .rep-old { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 0.8125rem; color: var(--muted); }
-    .rep-old button { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-weight: 700; padding: 0 12px; }
-    .rep-note { margin-top: 6px; font-size: 0.8125rem; color: var(--muted); }
-    .rep-law { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 0.875rem; font-weight: 700; }
-    .rep-def { margin: 14px 0 6px; font-size: 0.9375rem; font-weight: 700; color: #9a3412; }
-    .rep-page { display: block; width: 100%; margin-top: 12px; border: 1px solid var(--line); }
     .mw-step { margin-top: 14px; font-size: 0.875rem; font-weight: 700; }
     .mw-id { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 8px 12px;
              border: 1px solid var(--line); border-radius: 10px; font-size: 1.25rem; font-weight: 700; letter-spacing: .04em; }
@@ -955,16 +930,13 @@
     </div>
   </div>
 
-  <!-- 갇힘 보고 · 조치 전후 보고서 (복사 창이 이 위에 뜨도록 앞에 둠) -->
-  <div class="backdrop" id="repBackdrop"><div class="sheet" id="repSheet"></div></div>
-
   <!-- [v6] [알림]·[관리]에서 쓰는 아래에서 올라오는 창 (복사 · 링크 · 한 번 더 묻기) -->
   <div class="backdrop" id="v6Backdrop"><div class="sheet" id="v6Sheet"></div></div>
 
   <div class="toast" id="toast"></div>
 
 <script>
-// [v10.9] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
+// [v10.10] 독립 페이지 부트스트랩 — 구글 틀 없이 이 페이지가 곧 화면
 (function () {
   var EXEC = 'https://script.google.com/macros/s/AKfycbwjPx44uU-6BuhVuNfHBXnQRA2SEkz-ePhrXpbUORJK-MNlKiF8UC6MKGrLXP-Q4v6G/exec';
   var key = '';
@@ -1015,7 +987,7 @@
     var arr = []; try { arr = JSON.parse(localStorage.getItem('ysd_errlog') || '[]'); } catch (e) {}
     var d = document.createElement('pre');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;background:#fff;color:#111;font:13px/1.6 monospace;white-space:pre-wrap;overflow:auto';
-    d.textContent = '[진단] 화면 ' + 'v10.9' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
+    d.textContent = '[진단] 화면 ' + 'v10.10' + '\n' + String(navigator.userAgent || '') + '\n\n' + (arr.length ? arr.join('\n') : '(오류 기록 없음)') + '\n\n(이 화면을 닫으려면 주소 끝의 #log 를 지우고 새로고침)';
     document.body.appendChild(d);
   }
   if (location.hash === '#log') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showLog); else showLog(); }  function apply(b) {
@@ -1521,13 +1493,6 @@ function __startApp() {
     const list = document.getElementById('list');
     const q = document.getElementById('search').value.trim().toLowerCase();
     list.innerHTML = '';
-
-    // 급할 때 바로 보이게 맨 위에
-    const tr = el('div', 'pull-row'), old = repRead('trap'), tb = el('button', 'pull-btn', old ? '갇힘 보고 이어 쓰기' : '갇힘 보고');
-    tr.appendChild(el('div', 'insp-info', '이용자가 갇혔을 때'));
-    tb.onclick = () => openRep('trap');
-    tr.appendChild(tb);
-    list.appendChild(tr);
 
     let shown = 0;
     const openB = blkSet();
@@ -2374,380 +2339,6 @@ function __startApp() {
     v6SheetOpen = false;
   }
 
-  // ============================================================
-  // [보고서] 갇힘 보고 · 조치 전후 보고서 — 폰 안에서 만들어 공유·저장만 함 (서버·시트로는 아무것도 보내지 않음)
-  //   · 쓰던 글과 사진은 이 폰에만 3일 보관 (카메라를 열었다가 화면이 새로 열려도 이어 씀) · 건물 주소는 보관하지 않음
-  //   · 갇힘 보고 항목 = 승강기 안전관리법 시행규칙 제69조 ① (건물·주소 · 고유번호 · 일시 · 내용 · 갇힌 사람 수와 구출한 자 · 응급조치)
-  // ============================================================
-  const REP_COMPANY = '도버엔지니어링', REP_KEEP_MS = 3 * 86400000, REP_MAX = 10;
-  const REP_KIND = {
-    trap: { title: '갇힘 보고', doc: '승강기 갇힘 고장 보고서', file: '갇힘보고', a: '현장 사진', b: '조치 사진' },
-    fix: { title: '조치 보고서', doc: '검사 지적사항 조치완료 보고서', file: '조치보고서', a: '조치 전 사진', b: '조치 후 사진' }
-  };
-  let rep = null;   // { kind, key, f: 적은 글, ph: { a: [], b: [] }, it: 승강기(조치 보고서만), addr }
-  const repPad = n => String(n).padStart(2, '0');
-  function repNow() { const d = new Date(); return { date: d.getFullYear() + '-' + repPad(d.getMonth() + 1) + '-' + repPad(d.getDate()), time: repPad(d.getHours()) + ':' + repPad(d.getMinutes()) }; }
-  function repDay(s) { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? `${m[1]}.${m[2]}.${m[3]}(${'일월화수목금토'[new Date(+m[1], m[2] - 1, +m[3]).getDay()]})` : ''; }
-  // 갇힌 시각 → 구출 시각 (자정을 넘기면 다음 날)
-  function repMins(a, b) { const t = s => /^\d\d:\d\d$/.test(s || '') ? +s.slice(0, 2) * 60 + +s.slice(3) : null, x = t(a), y = t(b); return x === null || y === null ? null : { min: (y - x + 1440) % 1440, next: y < x }; }
-
-  // ---- 이 폰에 보관 (글 = localStorage · 사진 = IndexedDB). 막힌 폰이면 보관만 안 되고 쓰는 데는 문제없음 ----
-  function repStore(run) {
-    return new Promise(ok => {
-      try {
-        const r = indexedDB.open('ysd_rep', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('ph');
-        r.onerror = () => ok(null);
-        r.onsuccess = () => {
-          try {
-            const tx = r.result.transaction('ph', 'readwrite'), q = run(tx.objectStore('ph'));
-            tx.oncomplete = () => { r.result.close(); ok((q && q.result) || null); };
-            tx.onerror = tx.onabort = () => { r.result.close(); ok(null); };
-          } catch (e) { ok(null); }
-        };
-      } catch (e) { ok(null); }
-    });
-  }
-  function repRead(key) { try { const v = JSON.parse(localStorage.getItem('ysd_rep:' + key) || 'null'); return v && Date.now() - v.at < REP_KEEP_MS ? v : null; } catch (e) { return null; } }
-  function repSave() {
-    if (!rep) return;
-    try { localStorage.setItem('ysd_rep:' + rep.key, JSON.stringify({ at: Date.now(), kind: rep.kind, f: rep.f, it: rep.it })); } catch (e) {}
-  }
-  function repSavePhotos() {
-    const k = rep.key, v = { at: Date.now(), a: rep.ph.a.map(p => p.blob), b: rep.ph.b.map(p => p.blob) };
-    repSave();
-    return repStore(s => s.put(v, k));
-  }
-  function repForget(key) { try { localStorage.removeItem('ysd_rep:' + key); } catch (e) {} return repStore(s => s.delete(key)); }
-  function repPurge() {
-    try { Object.keys(localStorage).filter(k => k.indexOf('ysd_rep:') === 0 && !repRead(k.slice(8))).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-    repStore(s => { const c = s.openCursor(); c.onsuccess = () => { const x = c.result; if (!x) return; if (!x.value || Date.now() - x.value.at > REP_KEEP_MS) x.delete(); x.continue(); }; return null; });
-  }
-
-  // ---- 열기 · 닫기 ----
-  async function openRep(kind, it, key) {
-    repPurge();
-    key = key || (kind === 'fix' ? `fix:${it.id}:${it.issueDate || ''}` : 'trap');
-    const old = repRead(key), now = repNow();
-    const mine = rep = { kind, key, f: (old && old.f) || (kind === 'trap' ? { date: now.date, t1: now.time } : { memo: [] }), ph: { a: [], b: [] }, addr: '',
-      it: it ? { id: it.id, name: (it.isChild && it.parentName ? it.parentName + ' ' : '') + (it.name || ''), issueDate: it.issueDate || '', result: it.result || '', defect: it.defect || '', defItems: it.defItems || [] } : (old && old.it) || null };
-    if (kind === 'fix' && !rep.it) { rep = null; return; }
-    const v = old ? await Promise.race([repStore(s => s.get(key)), new Promise(r => setTimeout(r, 1500))]) : null;
-    if (rep !== mine) return;
-    if (v) ['a', 'b'].forEach(k => { rep.ph[k] = (v[k] || []).map(b => ({ blob: b, url: URL.createObjectURL(b) })); });
-    try { sessionStorage.setItem('ysd_repOpen', JSON.stringify({ key, kind, at: Date.now() })); } catch (e) {}
-    repDraw(!!old);
-    document.getElementById('repBackdrop').classList.add('open');
-    document.getElementById('repSheet').scrollTop = 0;
-  }
-  function closeRep() {
-    document.getElementById('repBackdrop').classList.remove('open');
-    try { sessionStorage.removeItem('ysd_repOpen'); } catch (e) {}
-    if (rep) { repSave(); rep.ph.a.concat(rep.ph.b).forEach(p => URL.revokeObjectURL(p.url)); (rep.out || []).forEach(u => URL.revokeObjectURL(u)); }
-    rep = null;
-    document.getElementById('repSheet').innerHTML = '';
-    if (mode === 'check' && sites.length) keepScroll(renderList);   // [갇힘 보고] ↔ [이어 쓰기] 글자
-  }
-  // 카메라를 쓰는 동안 폰이 화면을 새로 열었으면 쓰던 창을 다시 엶
-  function repResume() {
-    try {
-      const v = JSON.parse(sessionStorage.getItem('ysd_repOpen') || 'null');
-      if (v && Date.now() - v.at < 30 * 60000 && repRead(v.key)) openRep(v.kind, null, v.key);
-    } catch (e) {}
-  }
-
-  // ---- 사진: 1600px 로 줄여 담음 (찍은 위치 정보도 빠짐) ----
-  const repImg = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('사진')); i.src = url; });
-  const repJpg = (c, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('사진')), 'image/jpeg', q));
-  async function repShrink(file) {
-    const u = URL.createObjectURL(file);
-    try {
-      const im = await repImg(u), k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-      const b = await repJpg(c, 0.85);
-      return { blob: b, url: URL.createObjectURL(b) };
-    } finally { URL.revokeObjectURL(u); }
-  }
-  function repPhotoBox(k, name) {
-    const box = el('div', 'rep-ph'), head = el('button', 'rep-phb', ''), grid = el('div', 'rep-grid'), inp = el('input');
-    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.hidden = true;
-    const draw = () => {
-      if (!rep) return;
-      head.textContent = name + (rep.ph[k].length ? ` ${rep.ph[k].length}장 +` : ' 넣기');
-      grid.innerHTML = '';
-      rep.ph[k].forEach((p, i) => {
-        const d = el('div'), im = el('img'), x = el('button', '', '×');
-        im.src = p.url; im.alt = `${name} ${i + 1}`; x.setAttribute('aria-label', `${name} ${i + 1} 빼기`);
-        x.onclick = () => { URL.revokeObjectURL(p.url); rep.ph[k].splice(i, 1); draw(); repSavePhotos(); };
-        d.appendChild(im); d.appendChild(x); grid.appendChild(d);
-      });
-    };
-    head.onclick = () => inp.click();
-    inp.onchange = async () => {
-      const files = Array.from(inp.files), mine = rep; inp.value = '';
-      let bad = 0, over = 0;
-      head.textContent = '사진 넣는 중...';
-      for (const f of files) {
-        if (mine.ph[k].length >= REP_MAX) { over++; continue; }
-        try { mine.ph[k].push(await repShrink(f)); } catch (e) { bad++; }
-      }
-      if (rep !== mine) return;
-      draw(); repSavePhotos();
-      if (bad || over) toast((bad ? `열 수 없는 사진 ${bad}장은 뺐어요` : '') + (over ? `${bad ? ' · ' : ''}${REP_MAX}장까지예요` : ''));
-    };
-    box.appendChild(head); box.appendChild(grid); box.appendChild(inp);
-    draw();
-    return box;
-  }
-
-  // ---- 쓰는 창 ----
-  function repDraw(resumed) {
-    const sh = document.getElementById('repSheet'), K = REP_KIND[rep.kind], f = rep.f;
-    sh.innerHTML = '';
-    sh.appendChild(el('h2', '', K.title + (rep.it ? ' · ' + splitNameTags(rep.it.name).base : '')));
-    if (resumed) {
-      const r = el('div', 'rep-old'), b = el('button', '', '새로 쓰기');
-      r.appendChild(el('span', '', '쓰던 내용을 이어서 쓰고 있어요'));
-      b.onclick = async () => {
-        if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 지워요'; return; }
-        const kind = rep.kind, it = rep.it, key = rep.key;
-        await repForget(key);
-        openRep(kind, it, key);
-      };
-      r.appendChild(b); sh.appendChild(r);
-    }
-    const field = (label, key, type, hint) => {
-      sh.appendChild(el('label', '', label));
-      const i = el(type === 'area' ? 'textarea' : 'input', type === 'area' ? 'rep-area' : '');
-      if (type !== 'area') i.type = type || 'text';
-      if (hint) i.placeholder = hint;
-      i.value = f[key] || ''; i.dataset.f = key; i.setAttribute('aria-label', label);
-      i.oninput = () => { f[key] = i.value; repSave(); };
-      sh.appendChild(i);
-      return i;
-    };
-    const pick = (label, key, list, after) => {
-      sh.appendChild(el('label', '', label));
-      const r = el('div', 'rep-seg');
-      list.forEach(v => {
-        const b = el('button', f[key] === v ? 'on' : '', v);
-        b.onclick = () => { f[key] = f[key] === v ? '' : v; r.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.textContent === f[key])); repSave(); if (after) after(); };
-        r.appendChild(b);
-      });
-      sh.appendChild(r);
-    };
-    const two = (x, y) => { const r = el('div', 'rep-two'); [x, y].forEach(a => { const d = el('div'); a.forEach(n => d.appendChild(n)); r.appendChild(d); }); sh.appendChild(r); };
-    const pull = make => { const n = sh.childNodes.length; make(); return Array.from(sh.childNodes).slice(n); };   // 방금 붙인 것들을 두 칸 줄로 옮기려고
-
-    if (rep.kind === 'trap') {
-      const site = field('현장', 'site', 'search', '현장명 · 초성 · 승강기번호로 찾기');
-      const hits = el('div', 'rep-hits'); sh.appendChild(hits);
-      let unit, no;
-      two(pull(() => { unit = field('호기', 'unit', 'text', '예) 1호기'); }), pull(() => { no = field('승강기 고유번호', 'no', 'text', '숫자 7자리'); }));
-      no.inputMode = 'numeric';
-      const set = (i, v) => { i.value = v; i.oninput(); };
-      const keep = site.oninput;
-      site.oninput = () => {
-        keep();
-        hits.innerHTML = '';
-        const q = site.value.trim().toLowerCase();
-        if (!q) return;
-        const all = [];
-        sites.forEach(s => { if (s.isBlock) return; (s.units.length ? s.units : [s]).forEach(u => all.push({ s, u: u === s ? null : u, id: String(u.id || '').trim() })); });
-        const words = q.split(/\s+/);
-        all.filter(x => words.every(w => koHas([x.s.name, x.u ? x.u.name : '', x.id].join(' '), w))).slice(0, 8).forEach(x => {
-          const nm = splitNameTags(x.s.name || '').base, un = x.u ? splitNameTags(x.u.name || '').base : '';
-          const b = el('button', '', [nm, un, x.id].filter(Boolean).join(' · '));
-          b.onclick = () => { site.value = nm; keep(); set(unit, un); set(no, /^\d{7}$/.test(x.id) ? x.id : ''); hits.innerHTML = ''; };
-          hits.appendChild(b);
-        });
-      };
-      sh.appendChild(el('label', '', '건물 주소 (공단에 알릴 때 필요 · 저장 안 함)'));
-      const ad = el('input'); ad.value = rep.addr; ad.setAttribute('aria-label', '건물 주소'); ad.oninput = () => { rep.addr = ad.value; }; sh.appendChild(ad);
-      two(pull(() => field('날짜', 'date', 'date')), pull(() => { field('갇힌 사람 수', 'n', 'text', '명').inputMode = 'numeric'; }));
-      const span = el('div', 'rep-note');
-      const showSpan = () => { const m = repMins(f.t1, f.t2); span.textContent = m ? `구출까지 ${m.min}분${m.next ? ' (구출은 다음 날)' : ''}` : ''; };
-      two(pull(() => { const i = field('갇힌 시각', 't1', 'time'), o = i.oninput; i.oninput = () => { o(); showSpan(); }; }), pull(() => { const i = field('구출 시각', 't2', 'time'), o = i.oninput; i.oninput = () => { o(); showSpan(); }; }));
-      sh.appendChild(span); showSpan();
-      pick('누가 구출했나요?', 'who', ['우리 기사', '119', '관리사무소']);
-      const law = el('div', 'rep-law');
-      const showLaw = () => {
-        law.textContent = f.hurt === '있음' ? '다친 사람이 있으면 다친 정도에 따라 중대한 사고가 될 수 있어요. 바로 공단에 알려 주세요.'
-          : f.power === '아니오' ? '공단에 바로 알려야 하는 고장이에요 (이용자 갇힘).'
-          : f.power === '예' ? '정전·천재지변으로 갇힌 것만으로는 공단에 알려야 하는 중대한 고장에 들지 않아요. 애매하면 공단에 물어보세요.' : '';
-        law.hidden = !law.textContent;
-      };
-      pick('정전이나 천재지변 때문인가요?', 'power', ['아니오', '예'], showLaw);
-      pick('다친 사람이 있나요?', 'hurt', ['없음', '있음'], showLaw);
-      sh.appendChild(law); showLaw();
-      field('어떻게 된 일인가요?', 'what', 'area', '예) 3층과 4층 사이에서 멈춤');
-      field('어떻게 조치했나요?', 'did', 'area', '예) 4층에서 문을 열어 구출, 도어 스위치 교체 후 시험 운행');
-    } else {
-      sh.appendChild(el('div', 'readonly', [`승강기번호 ${rep.it.id}`, rep.it.issueDate ? '검사 ' + repDay(rep.it.issueDate) : ''].filter(Boolean).join(' · ')));
-      f.memo = Array.isArray(f.memo) ? f.memo : [];
-      repFixItems().forEach((t, i) => {
-        sh.appendChild(el('div', 'rep-def', `${i + 1}. ${t}`));
-        const n = el('input'); n.value = f.memo[i] || ''; n.placeholder = '어떻게 고쳤나요? 예) 배터리 교체, 통화 확인'; n.setAttribute('aria-label', `${i + 1}번 조치 내용`);
-        n.oninput = () => { f.memo[i] = n.value; repSave(); };
-        sh.appendChild(n);
-      });
-    }
-    const ph = el('div', 'rep-two rep-gap');
-    ph.appendChild(repPhotoBox('a', K.a)); ph.appendChild(repPhotoBox('b', K.b));
-    sh.appendChild(ph);
-
-    const mk = el('button', 'rep-main', '보고서 만들기');
-    mk.onclick = async () => {
-      if (mk.disabled) return;
-      mk.disabled = true; mk.textContent = '만드는 중...';
-      try { await repMake(); } catch (e) { toast('보고서를 만들지 못했어요. 사진을 줄여 다시 해 주세요'); mk.disabled = false; mk.textContent = '보고서 만들기'; }
-    };
-    sh.appendChild(mk);
-    if (rep.kind === 'trap') {
-      const links = el('div', 'mw-links'), tel = el('a', 'rg-go-link', '공단 전화 1566-1277');
-      tel.href = 'tel:1566-1277';
-      const cp = el('button', 'rep-sub', '공단에 알릴 내용 복사');
-      cp.onclick = () => copyText(repTrapText(), '알릴 내용');
-      sh.appendChild(cp); links.appendChild(tel); sh.appendChild(links);
-    }
-    const x = el('button', 'rep-sub', '닫기 (쓰던 내용은 남아요)');
-    x.onclick = closeRep;
-    sh.appendChild(x);
-  }
-  function repFixItems() {
-    const l = (rep.it.defItems || []).filter(x => !/권고/.test(x.k || '')).map(x => (DEF_GENERIC.test(x.d || '') || !x.d) && x.o ? x.o : (x.d || x.o || '') + (x.o && x.o !== x.d ? ` (${x.o})` : '')).filter(Boolean);
-    return l.length ? l : [rep.it.defect || '지적 사항'];
-  }
-  function repTrapRows() {
-    const f = rep.f, m = repMins(f.t1, f.t2), n = String(f.n || '').replace(/명\s*$/, '').trim();
-    return [
-      ['건물명', f.site || ''], ['건물 주소', rep.addr || ''], ['승강기', [f.unit, f.no ? '고유번호 ' + f.no : ''].filter(Boolean).join(' · ')],
-      ['발생 일시', [repDay(f.date), f.t1].filter(Boolean).join(' ')],
-      ['구출 시각', f.t2 ? f.t2 + (m ? ` (${m.next ? '다음 날 · ' : ''}${m.min}분 걸림)` : '') : ''],
-      ['피해 정도', [n ? `갇힌 사람 ${n}명` : '', f.hurt ? `다친 사람 ${f.hurt}` : ''].filter(Boolean).join(' · ')],
-      ['구출한 사람', f.who === '우리 기사' ? '유지관리업체 기사' : f.who || ''], ['정전·천재지변', f.power || ''],
-      ['고장 내용', f.what || ''], ['응급조치', f.did || ''], ['유지관리업체', REP_COMPANY]
-    ];
-  }
-  function repTrapText() { return '[승강기 갇힘 고장 알림]\n' + repTrapRows().map(r => r[0] + ': ' + (r[1] || '(빈 칸 - 적어 주세요)')).join('\n'); }
-
-  // ---- A4 그리기 (150dpi) ----
-  async function repPages(title, rows, photos, foot) {
-    const W = 1240, H = 1754, M = 80, LW = 230, LH = 44, END = H - 110, pages = [];
-    let g, y;
-    const font = (px, b) => { g.font = (b ? '700 ' : '') + px + 'px -apple-system,"Noto Sans KR","Malgun Gothic",sans-serif'; };
-    const add = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'middle'; pages.push(c); y = M; };
-    const wrap = (t, w) => {
-      const out = [];
-      String(t).split('\n').forEach(p => {
-        let s = '';
-        for (const ch of p) {
-          if (s && g.measureText(s + ch).width > w) { const k = s.lastIndexOf(' '); if (ch !== ' ' && k > s.length * 0.6) { out.push(s.slice(0, k)); s = s.slice(k + 1) + ch; } else { out.push(s); s = ch === ' ' ? '' : ch; } }
-          else s += ch;
-        }
-        out.push(s);
-      });
-      return out;
-    };
-    add();
-    g.fillStyle = '#111827'; font(46, true); g.textAlign = 'center'; g.fillText(title, W / 2, y + 40); g.textAlign = 'left'; y += 110;
-    rows.forEach(([label, value]) => {
-      font(28); let lines = wrap(value || ' ', W - M * 2 - LW - 40);
-      while (lines.length) {
-        if (y + LH + 24 > END) add();
-        const n = Math.min(lines.length, Math.max(1, Math.floor((END - y - 24) / LH))), h = n * LH + 24;
-        font(26, true); const ll = wrap(label, LW - 30), hh = Math.max(h, ll.length * LH + 24);
-        g.fillStyle = '#f3f4f6'; g.fillRect(M, y, LW, hh); g.strokeStyle = '#9ca3af'; g.lineWidth = 2; g.strokeRect(M, y, LW, hh); g.strokeRect(M + LW, y, W - M * 2 - LW, hh);
-        g.fillStyle = '#374151'; ll.forEach((t, i) => g.fillText(t, M + 16, y + 12 + LH * (i + 0.5)));
-        g.fillStyle = '#111827'; font(28); lines.splice(0, n).forEach((t, i) => g.fillText(t, M + LW + 20, y + 12 + LH * (i + 0.5)));
-        y += hh;
-      }
-    });
-    // 사진: 왼쪽 = 앞(현장·조치 전), 오른쪽 = 뒤(조치·조치 후) 로 짝지어 놓음
-    const cw = (W - M * 2 - 24) / 2, ch = 470, cap = 50;
-    for (let i = 0; i < Math.max(photos[0].list.length, photos[1].list.length); i++) {
-      if (y + 30 + cap + ch > END) add(); else y += 30;
-      for (let s = 0; s < 2; s++) {
-        const p = photos[s].list[i], x = M + s * (cw + 24);
-        if (!p) continue;
-        g.fillStyle = s ? '#dbeafe' : '#fee2e2'; g.fillRect(x, y, cw, cap); g.fillStyle = '#111827'; font(26, true); g.fillText(photos[s].name + (photos[s].list.length > 1 ? ' ' + (i + 1) : ''), x + 14, y + cap / 2);
-        const im = await repImg(p.url), k = Math.min(cw / im.naturalWidth, ch / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
-        g.fillStyle = '#f9fafb'; g.fillRect(x, y + cap, cw, ch); g.drawImage(im, x + (cw - w) / 2, y + cap + (ch - h) / 2, w, h);
-        g.strokeStyle = '#9ca3af'; g.lineWidth = 2; g.strokeRect(x, y, cw, cap + ch);
-      }
-      y += cap + ch;
-    }
-    pages.forEach((c, i) => { g = c.getContext('2d'); g.fillStyle = '#6b7280'; font(22); g.textAlign = 'left'; g.fillText(foot, M, H - 60); g.textAlign = 'right'; g.fillText(`${i + 1} / ${pages.length}`, W - M, H - 60); });
-    return pages;
-  }
-  // JPEG 쪽들을 그대로 담은 PDF (글꼴을 넣지 않아도 한글이 그대로 보임)
-  async function repPdf(jpgs, w, h) {
-    const parts = [], at = [], enc = new TextEncoder(); let len = 0;
-    const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
-    const obj = (n, head, body) => { at[n] = len; put(`${n} 0 obj\n${head}`); if (body) { put('\nstream\n'); put(body); put('\nendstream'); } put('\nendobj\n'); };
-    put('%PDF-1.4\n');
-    obj(1, '<</Type/Catalog/Pages 2 0 R>>');
-    obj(2, `<</Type/Pages/Count ${jpgs.length}/Kids[${jpgs.map((x, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
-    for (let i = 0; i < jpgs.length; i++) {
-      const n = 3 + i * 3, img = new Uint8Array(await new Response(jpgs[i]).arrayBuffer()), c = 'q 595 0 0 842 0 0 cm /I Do Q';
-      obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`);
-      obj(n + 1, `<</Length ${c.length}>>`, c);
-      obj(n + 2, `<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>`, img);
-    }
-    const start = len, N = 3 + jpgs.length * 3;
-    put(`xref\n0 ${N}\n0000000000 65535 f \n` + Array.from({ length: N - 1 }, (x, i) => String(at[i + 1]).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
-    return new Blob(parts, { type: 'application/pdf' });
-  }
-
-  // ---- 만들기 → 미리 보기 → 공유·저장 (공유는 사람이 누른 순간에만 열리므로 파일을 먼저 만들어 둠) ----
-  async function repMake() {
-    const mine = rep, K = REP_KIND[rep.kind], f = rep.f, today = repNow().date;
-    let rows, name, day;
-    if (rep.kind === 'trap') { rows = repTrapRows(); name = f.site; day = f.date || today; }
-    else {
-      name = splitNameTags(rep.it.name).base; day = today;
-      rows = [['현장', name], ['승강기 고유번호', rep.it.id], ['검사', [repDay(rep.it.issueDate), rep.it.result].filter(Boolean).join(' · ')]];
-      repFixItems().forEach((t, i) => rows.push([`지적 ${i + 1}`, `${t}\n→ 조치: ${(f.memo[i] || '').trim() || '조치완료'}`]));
-      rows.push(['유지관리업체', REP_COMPANY]);
-    }
-    const empty = rep.kind === 'trap' ? rows.filter(r => !String(r[1]).trim()).map(r => r[0]) : [];
-    const cs = await repPages(K.doc, rows, [{ name: K.a.replace(' 사진', ''), list: rep.ph.a }, { name: K.b.replace(' 사진', ''), list: rep.ph.b }], `작성 ${repDay(today)} · ${REP_COMPANY}`);
-    const jpgs = []; for (const c of cs) jpgs.push(await repJpg(c, 0.88));
-    const pdf = await repPdf(jpgs, cs[0].width, cs[0].height);
-    if (rep !== mine) return;
-    const base = `${K.file}_${(name || '현장').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30)}_${day.replace(/-/g, '')}`;
-    repResult(base, pdf, jpgs, empty);
-  }
-  function repResult(base, pdf, jpgs, empty) {
-    const sh = document.getElementById('repSheet'), K = REP_KIND[rep.kind];
-    (rep.out || []).forEach(u => URL.revokeObjectURL(u));
-    const url = b => { const u = URL.createObjectURL(b); rep.out.push(u); return u; };
-    rep.out = [];
-    sh.innerHTML = ''; sh.scrollTop = 0;
-    sh.appendChild(el('h2', '', K.title + ' 완성'));
-    if (empty.length) sh.appendChild(el('div', 'rep-law', '비어 있는 칸: ' + empty.join(' · ')));
-    const save = (u, name) => { const a = el('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
-    const pdfUrl = url(pdf), jpgUrls = jpgs.map(url);
-    const file = new File([pdf], base + '.pdf', { type: 'application/pdf' });
-    let can = false; try { can = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
-    if (can) {
-      const s = el('button', 'rep-main', '공유하기 (카톡 · 메일)');
-      s.onclick = () => { navigator.share({ files: [file], title: base }).catch(e => { if (!e || e.name !== 'AbortError') toast('공유가 안 돼요. 아래 [PDF 저장]을 눌러 주세요'); }); };
-      sh.appendChild(s);
-    }
-    const r = el('div', 'rep-two rep-gap'), p = el('button', can ? 'rep-sub' : 'rep-main', 'PDF 저장'), j = el('button', 'rep-sub', '사진으로 저장');
-    p.onclick = () => { save(pdfUrl, base + '.pdf'); toast('PDF를 저장했어요 (다운로드 폴더)'); };
-    j.onclick = () => { jpgUrls.forEach((u, i) => setTimeout(() => save(u, base + (jpgUrls.length > 1 ? '_' + (i + 1) : '') + '.jpg'), i * 400)); toast('사진으로 저장했어요 (다운로드 폴더)'); };
-    r.appendChild(p); r.appendChild(j); sh.appendChild(r);
-    if (rep.kind === 'fix') sh.appendChild(el('div', 'rep-note', '민원24에 붙일 때는 [사진으로 저장]한 뒤 민원24의 [사진 고르기]에서 고르면 돼요.'));
-    jpgUrls.forEach((u, i) => { const im = el('img', 'rep-page'); im.src = u; im.alt = `보고서 ${i + 1}쪽`; sh.appendChild(im); });
-    const b = el('button', 'rep-sub', '고치기'), x = el('button', 'rep-sub', '닫기'), acts = el('div', 'rep-two rep-gap');
-    b.onclick = () => { repDraw(true); sh.scrollTop = 0; };
-    x.onclick = closeRep;
-    acts.appendChild(b); acts.appendChild(x); sh.appendChild(acts);
-  }
-
   // 글자 복사 (막혀 있는 폰이면 창에 글을 띄워서 길게 눌러 복사)
   function copyText(text, what) {
     const label = what || '내용';
@@ -3214,10 +2805,6 @@ function __startApp() {
       const items = (it.defItems || []).filter(x => !/권고/.test(x.k || ''));   // 권고는 꼭 고쳐야 하는 항목이 아님
       box.appendChild(items.length ? defItemsBox(items) : el('div', 'defect', it.defect || ''));
       sheet.appendChild(box);
-
-      const rb = el('button', 'act-btn', repRead(`fix:${it.id}:${it.issueDate || ''}`) ? '조치 보고서 이어 쓰기' : '조치 전·후 보고서 만들기');
-      rb.onclick = () => { closeV6Sheet(); openRep('fix', it); };
-      sheet.appendChild(rb);
 
       sheet.appendChild(el('div', 'mw-step', '3. 민원24에서 확인검사 신청'));
       sheet.appendChild(el('div', 'readonly', helper
@@ -6007,10 +5594,9 @@ function __startApp() {
   document.getElementById('planBackdrop').onclick = (e) => { if (e.target.id === 'planBackdrop') closePlanEditor(); };
   document.getElementById('regBackdrop').onclick = (e) => { if (e.target.id === 'regBackdrop') closeRegSheet(); };   // [v5]
   document.getElementById('v6Backdrop').onclick = (e) => { if (e.target.id === 'v6Backdrop') closeV6Sheet(); };     // [v6]
-  document.getElementById('repBackdrop').onclick = (e) => { if (e.target.id === 'repBackdrop') closeRep(); };   // 쓰던 내용은 폰에 남음
   // 아래에서 올라오는 창: 위쪽 손잡이 부분(48px)을 아래로 끌어 놓으면 닫힘 · 조금만 끌면 제자리로
   (function () {
-    const CLOSE = { backdrop: closeEditor, planBackdrop: closePlanEditor, regBackdrop: closeRegSheet, v6Backdrop: closeV6Sheet, repBackdrop: closeRep };
+    const CLOSE = { backdrop: closeEditor, planBackdrop: closePlanEditor, regBackdrop: closeRegSheet, v6Backdrop: closeV6Sheet };
     Object.keys(CLOSE).forEach(id => {
       const bd = document.getElementById(id), sh = bd && bd.querySelector('.sheet');
       if (!sh) return;
@@ -6047,7 +5633,7 @@ function __startApp() {
   // [v4] 지금 보는 화면 기준으로, 입력 창이 열려 있으면 새로고침 안 함
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { outWaitMs = 0; outFlush(); }
-    if (document.visibilityState !== 'visible' || editingItem || planTargets || regSheetState || v6SheetOpen || rep) return;   // [v5] 등록 창 [v6] 복사·링크 창 열려 있으면 안 함
+    if (document.visibilityState !== 'visible' || editingItem || planTargets || regSheetState || v6SheetOpen) return;   // [v5] 등록 창 [v6] 복사·링크 창 열려 있으면 안 함
     if (Date.now() - pulledAt < 600000) inspLoadedAt = calLoadedAt = 0;   // 전산에서 새로 받고 돌아옴 → 1분이 안 됐어도 새로
     if (mode === 'check' && Date.now() - lastLoadedAt > 60000 && !loadBusy('check')) loadData();
     if (mode === 'insp' && Date.now() - inspLoadedAt > 60000 && !loadBusy('insp')) loadInsp();
@@ -6065,8 +5651,6 @@ function __startApp() {
   // [v6.1] 메뉴 버튼이 6개(본인 링크)면 빨간 숫자를 버튼 모서리로 (한 줄에 다 들어가게)
   document.querySelector('.modes').classList.toggle('many', Array.from(document.querySelectorAll('.mode-btn')).filter(b => !b.hidden).length >= 6);
   setMode(mode);   // [v4] 마지막으로 보던 화면(점검/검사)으로 시작 → 그 화면 데이터를 불러옴
-  repResume();
-  setTimeout(repPurge, 8000);  // 사흘 지난 보고서 초안·사진을 폰에서 지움
   outFlush();  // 지난번에 못 보낸 체크가 있으면 지금 보냄
   wrapAsk();   // [v6.4] 바깥 페이지 보관함에서 지난번 목록·설정 받기 (바깥 페이지는 이걸로 '화면 뜸'도 앎)
   // [v5.2] [점검]·[검사] 화면으로 시작해도 [등록] 버튼 숫자를 보여주려고 등록 정보도 조금 뒤에 한 번 불러옴
